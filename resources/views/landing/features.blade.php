@@ -15,7 +15,7 @@
     <div class="mk-container grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         @foreach($features as $feature)
             <article class="mk-feature">
-                <span class="mk-icon"><x-mk-icon :name="$feature['icon']" /></span>
+                <span class="mk-icon"><x-icon :name="$feature['icon']" /></span>
                 <h2 class="mt-4 text-base font-bold">{{ $feature['title'] }}</h2>
                 <p class="mt-2 text-sm leading-6 text-secondary-600">{{ $feature['description'] }}</p>
             </article>

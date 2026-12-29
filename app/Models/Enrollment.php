@@ -19,11 +19,15 @@ class Enrollment extends Model
         'status',
         'enrollment_date',
         'completion_date',
+        'approved_by',
+        'approved_at',
+        'decision_note',
     ];
 
     protected $casts = [
         'enrollment_date' => 'date',
         'completion_date' => 'date',
+        'approved_at' => 'datetime',
     ];
 
     public function student(): BelongsTo

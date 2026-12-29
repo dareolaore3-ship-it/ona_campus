@@ -22,7 +22,18 @@ class Attendance extends Model
         'ip_address',
         'marked_at',
         'marked_by',
+        'attendance_session_id',
     ];
+
+    public function session(): BelongsTo
+    {
+        return $this->belongsTo(AttendanceSession::class, 'attendance_session_id');
+    }
+
+    public function corrections(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(AttendanceCorrection::class);
+    }
 
     /**
      * Store the attendance day as a plain Y-m-d date on every database driver.

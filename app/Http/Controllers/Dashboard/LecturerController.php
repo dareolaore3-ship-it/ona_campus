@@ -165,27 +165,46 @@ class LecturerController extends Controller
             abort(422, 'The student is not enrolled in this course.');
         }
 
-        $result = Result::updateOrCreate(
-            [
-                'student_id' => $validated['student_id'],
-                'course_id' => $validated['course_id'],
-                'semester' => $validated['semester'],
-                'academic_year' => $validated['academic_year'],
-            ],
-            [
-                'lecturer_id' => $lecturer->id,
-                'assignment_score' => $validated['assignment_score'] ?? null,
-                'midterm_score' => $validated['midterm_score'] ?? null,
-                'final_score' => $validated['final_score'] ?? null,
-                'practical_score' => $validated['practical_score'] ?? null,
-                'credit_hours' => $course->credits,
-                'remarks' => $validated['remarks'] ?? null,
-                'status' => 'draft',
-            ]
-        );
+        $key = [
+            'student_id' => $validated['student_id'],
+            'course_id' => $validated['course_id'],
+            'semester' => $validated['semester'],
+            'academic_year' => $validated['academic_year'],
+        ];
+        $existing = Result::where($key)->first();
+        $wasPublished = $existing?->status === 'published';
+        $requiresApproval = (bool) $lecturer->university?->setting('results_require_approval');
+
+        if ($existing && $requiresApproval && ! in_array($existing->approval_stage, ['draft', 'rejected'], true)) {
+            abort(422, 'This result is submitted or published and is locked. Request a correction instead.');
+        }
+
+        $before = $existing?->only(['assignment_score', 'midterm_score', 'final_score', 'practical_score', 'total_score', 'grade', 'grade_points']);
+        $result = $existing ?? new Result($key);
+        $result->fill([
+            'lecturer_id' => $lecturer->id,
+            'assignment_score' => $validated['assignment_score'] ?? null,
+            'midterm_score' => $validated['midterm_score'] ?? null,
+            'final_score' => $validated['final_score'] ?? null,
+            'practical_score' => $validated['practical_score'] ?? null,
+            'credit_hours' => $course->credits,
+            'remarks' => $validated['remarks'] ?? null,
+        ]);
+        // A published result stays published when amended (institutions without an
+        // approval workflow); the change is written to the audit log and the
+        // student is told. Previously an edit silently un-published the result.
+        if (! $wasPublished) {
+            $result->status = 'draft';
+        }
 
         $result->calculateTotal();
         $result->save();
+
+        if ($wasPublished) {
+            $this->logActivity('results.amended', "Published result #{$result->id} amended by lecturer", Result::class, $result->id, $before ?? [], $result->only(array_keys($before ?? [])));
+            app(\App\Services\Notifications\Notifier::class)->send($result->student->user_id, 'results', 'A published result was amended',
+                "Your result for {$course->code} {$course->name} was amended by your lecturer.", ['type' => 'info', 'url' => route('student.results')]);
+        }
 
         return $this->success('Result uploaded successfully.', 'lecturer.results');
     }
@@ -199,9 +218,20 @@ class LecturerController extends Controller
 
         $lecturer = $this->getLecturer();
 
+        // Institutions that require approval: the lecturer submits, the institution publishes.
+        if ($lecturer->university?->setting('results_require_approval')) {
+            $count = Result::whereIn('id', $validated['result_ids'])->where('lecturer_id', $lecturer->id)
+                ->where('status', 'draft')->whereIn('approval_stage', ['draft', 'rejected'])
+                ->update(['approval_stage' => 'submitted', 'submitted_at' => now()]);
+
+            return $this->success("{$count} result(s) submitted for approval. Students will see them once your institution publishes them.", 'lecturer.results');
+        }
+
         Result::whereIn('id', $validated['result_ids'])
             ->where('lecturer_id', $lecturer->id)
+            ->where('status', 'draft')
             ->update([
+                'approval_stage' => 'published',
                 'status' => 'published',
                 'published_at' => now(),
             ]);

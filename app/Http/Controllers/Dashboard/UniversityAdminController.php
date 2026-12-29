@@ -559,6 +559,8 @@ class UniversityAdminController extends Controller
             'user_id' => auth()->id(),
             'university_id' => $this->getUniversityId(),
             'is_featured' => $request->boolean('is_featured', false),
+            // Public news only when explicitly chosen and addressed to everyone.
+            'is_public' => $request->boolean('is_public') && $validated['target_audience'] === 'all',
         ]);
 
         if ($validated['status'] === 'published') {
@@ -671,7 +673,12 @@ class UniversityAdminController extends Controller
             'course_id' => 'required|exists:courses,id', 'day' => 'required|in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday',
             'start_time' => 'required|date_format:H:i', 'end_time' => 'required|date_format:H:i|after:start_time',
             'venue' => 'required|string|max:255', 'academic_year' => ['required', 'regex:/^\d{4}-\d{4}$/'],
+            'entry_type' => 'nullable|in:class,exam', 'exam_date' => 'required_if:entry_type,exam|nullable|date',
         ]);
+        $data['entry_type'] = $data['entry_type'] ?? 'class';
+        if ($data['entry_type'] === 'class') {
+            $data['exam_date'] = null;
+        }
         $course = Course::whereKey($data['course_id'])->where('university_id', $this->getUniversityId())->firstOrFail();
         if ($course->academic_year !== null && $course->academic_year !== $data['academic_year']) {
             abort(422, 'The timetable academic session must match the course.');
@@ -680,6 +687,15 @@ class UniversityAdminController extends Controller
     }
 
     private function ensureTimetableHasNoConflict(array $data, ?int $ignoreId = null): void
+    {
+        $conflicts = app(\App\Services\Academic\TimetableConflictService::class)->conflicts($this->getUniversityId(), $data, $ignoreId);
+        if ($conflicts) {
+            abort(422, 'This timetable entry conflicts with an existing course, lecturer, or venue. ' . implode(' ', $conflicts));
+        }
+    }
+
+    /** @deprecated replaced by TimetableConflictService (that check was not scoped to the institution). */
+    private function legacyTimetableConflict(array $data, ?int $ignoreId = null): void
     {
         $query = Timetable::where('day', $data['day'])->where('academic_year', $data['academic_year'])
             ->where(function ($query) use ($data) {

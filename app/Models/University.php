@@ -32,6 +32,7 @@ class University extends Model
         'brand_color',
         'parent_access_policy',
         'public_profile_enabled',
+        'settings',
     ];
 
     public const TYPES = [
@@ -50,7 +51,58 @@ class University extends Model
     protected $casts = [
         'status' => 'string',
         'public_profile_enabled' => 'boolean',
+        'settings' => 'array',
     ];
+
+    /**
+     * Institution-level settings and their defaults. Defaults keep the behaviour
+     * institutions had before these settings existed.
+     */
+    public const SETTING_DEFAULTS = [
+        'results_require_approval' => false,
+        'registration_requires_approval' => false,
+        'min_credits_per_term' => 0,
+        'max_credits_per_term' => 30,
+        'attendance_threshold' => 75,
+        'late_counts_as_present' => true,
+        'admissions_open' => false,
+        'student_id_prefix' => null,
+        'currency' => 'NGN',
+        'bank_payment_instructions' => null,
+    ];
+
+    public function setting(string $key, mixed $default = null): mixed
+    {
+        $settings = $this->settings ?? [];
+
+        return array_key_exists($key, $settings) ? $settings[$key] : ($default ?? (self::SETTING_DEFAULTS[$key] ?? null));
+    }
+
+    public function putSettings(array $values): void
+    {
+        $this->settings = array_merge($this->settings ?? [], array_intersect_key($values, self::SETTING_DEFAULTS));
+        $this->save();
+    }
+
+    public function faculties(): HasMany
+    {
+        return $this->hasMany(Faculty::class);
+    }
+
+    public function programmes(): HasMany
+    {
+        return $this->hasMany(Programme::class);
+    }
+
+    public function academicSessions(): HasMany
+    {
+        return $this->hasMany(AcademicSession::class);
+    }
+
+    public function gradingScales(): HasMany
+    {
+        return $this->hasMany(GradingScale::class);
+    }
 
     protected static function booted(): void
     {

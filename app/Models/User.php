@@ -157,6 +157,8 @@ class User extends Authenticatable implements MustVerifyEmail
             Role::FACULTY_OFFICER => 'faculty.officer.dashboard',
             Role::DEPARTMENT_OFFICER => 'department.officer.dashboard',
             Role::COMMUNITY_USER => 'community.dashboard',
+            Role::BURSAR => 'finance.index',
+            Role::REGISTRAR => 'registry.dashboard',
             default => 'dashboard',
         };
     }

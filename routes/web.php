@@ -404,3 +404,155 @@ Route::middleware(['auth'])
             return response()->json(['success' => true]);
         })->name('api.notifications.mark-read');
     });
+
+/*
+|--------------------------------------------------------------------------
+| Ona Campus complete platform: academics, finance, admissions, portals
+|--------------------------------------------------------------------------
+*/
+
+use App\Http\Controllers\Academic\AcademicStructureController;
+use App\Http\Controllers\Academic\GradingController;
+use App\Http\Controllers\Academic\CourseAdminController;
+use App\Http\Controllers\Academic\RegistrationApprovalController;
+use App\Http\Controllers\Academic\ResultReviewController;
+use App\Http\Controllers\Academic\AttendanceAdminController;
+use App\Http\Controllers\Academic\StudentRecordsController;
+use App\Http\Controllers\Academic\AuditLogController;
+use App\Http\Controllers\Academic\LecturerGradebookController;
+use App\Http\Controllers\Academic\LecturerRegisterController;
+use App\Http\Controllers\Finance\FinanceController;
+use App\Http\Controllers\Admissions\AdmissionsAdminController;
+use App\Http\Controllers\Admissions\PublicAdmissionsController;
+use App\Http\Controllers\Portal\StudentAcademicsController;
+use App\Http\Controllers\Portal\ParentPortalController;
+use App\Http\Controllers\Portal\NotificationCenterController;
+use App\Http\Controllers\Portal\CalendarController;
+use App\Http\Controllers\Portal\AlumniController;
+
+// Public: programmes, admissions, application tracking, alumni directory
+Route::get('/institutions/{slug}/programmes', [PublicAdmissionsController::class, 'programmes'])->name('institutions.programmes');
+Route::get('/institutions/{slug}/apply', [PublicAdmissionsController::class, 'create'])->name('institutions.apply');
+Route::post('/institutions/{slug}/apply', [PublicAdmissionsController::class, 'store'])->middleware('throttle:public-forms')->name('institutions.apply.store');
+Route::get('/institutions/{slug}/alumni', [AlumniController::class, 'directory'])->name('institutions.alumni');
+Route::get('/admissions/track', [PublicAdmissionsController::class, 'trackForm'])->name('admissions.track');
+Route::post('/admissions/track', [PublicAdmissionsController::class, 'track'])->middleware('throttle:10,1')->name('admissions.track.lookup');
+Route::get('/admissions/letter/{application}', [PublicAdmissionsController::class, 'letter'])->middleware('signed')->name('admissions.letter');
+
+// Institution administrator: academic structure, grading, courses, results, attendance, records, audit
+Route::middleware(['auth', 'role:university-admin'])->prefix('admin')->name('universityadmin.')->group(function () {
+    Route::get('/academics', [AcademicStructureController::class, 'index'])->name('academics');
+    Route::post('/academics/sessions', [AcademicStructureController::class, 'storeSession'])->name('academics.sessions.store');
+    Route::put('/academics/terms/{term}', [AcademicStructureController::class, 'updateTerm'])->name('academics.terms.update');
+    Route::post('/academics/terms/{term}/current', [AcademicStructureController::class, 'makeCurrent'])->name('academics.terms.current');
+    Route::post('/academics/terms/{term}/registration', [AcademicStructureController::class, 'toggleRegistration'])->name('academics.terms.registration');
+    Route::post('/academics/faculties', [AcademicStructureController::class, 'storeFaculty'])->name('academics.faculties.store');
+    Route::put('/academics/departments/{department}/faculty', [AcademicStructureController::class, 'assignFaculty'])->name('academics.departments.faculty');
+    Route::post('/academics/programmes', [AcademicStructureController::class, 'storeProgramme'])->name('academics.programmes.store');
+    Route::put('/academics/programmes/{programme}', [AcademicStructureController::class, 'updateProgramme'])->name('academics.programmes.update');
+    Route::post('/academics/calendar', [AcademicStructureController::class, 'storeCalendarEntry'])->name('academics.calendar.store');
+    Route::delete('/academics/calendar/{entry}', [AcademicStructureController::class, 'destroyCalendarEntry'])->name('academics.calendar.destroy');
+    Route::post('/academics/venues', [AcademicStructureController::class, 'storeVenue'])->name('academics.venues.store');
+    Route::get('/academics/settings', [AcademicStructureController::class, 'settings'])->name('academics.settings');
+    Route::put('/academics/settings', [AcademicStructureController::class, 'updateSettings'])->name('academics.settings.update');
+
+    Route::get('/grading', [GradingController::class, 'index'])->name('grading');
+    Route::post('/grading', [GradingController::class, 'storePreset'])->name('grading.store');
+    Route::put('/grading/{scale}', [GradingController::class, 'update'])->name('grading.update');
+    Route::post('/grading/{scale}/default', [GradingController::class, 'makeDefault'])->name('grading.default');
+
+    Route::get('/courses/{course}', [CourseAdminController::class, 'show'])->name('courses.show');
+    Route::put('/courses/{course}/requirements', [CourseAdminController::class, 'updatePrerequisites'])->name('courses.requirements');
+    Route::post('/courses/{course}/archive', [CourseAdminController::class, 'archive'])->name('courses.archive');
+    Route::post('/courses/{course}/restore', [CourseAdminController::class, 'restore'])->name('courses.restore');
+
+    Route::get('/results-review', [ResultReviewController::class, 'index'])->name('results.review');
+    Route::get('/results-review/{course}', [ResultReviewController::class, 'show'])->name('results.batch');
+    Route::post('/results-review/{course}', [ResultReviewController::class, 'decide'])->name('results.decide');
+    Route::post('/results/{result}/correction', [ResultReviewController::class, 'requestCorrection'])->name('results.correction');
+    Route::post('/result-corrections/{correction}', [ResultReviewController::class, 'decideCorrection'])->name('results.corrections.decide');
+
+    Route::get('/attendance-report', [AttendanceAdminController::class, 'report'])->name('attendance.report');
+    Route::get('/attendance-sessions/{session}', [AttendanceAdminController::class, 'session'])->name('attendance.session');
+    Route::post('/attendance-records/{attendance}/correct', [AttendanceAdminController::class, 'correct'])->name('attendance.correct');
+
+    Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit-log');
+});
+
+// Registry (registrar or institution administrator): admissions, registration approval, student records
+Route::middleware(['auth', 'role:university-admin,registrar'])->prefix('registry')->name('registry.')->group(function () {
+    Route::get('/', [AdmissionsAdminController::class, 'dashboard'])->name('dashboard');
+    Route::get('/admissions', [AdmissionsAdminController::class, 'index'])->name('admissions');
+    Route::get('/admissions/{application}', [AdmissionsAdminController::class, 'show'])->name('admissions.show');
+    Route::post('/admissions/{application}/status', [AdmissionsAdminController::class, 'transition'])->name('admissions.status');
+    Route::post('/admissions/{application}/enrol', [AdmissionsAdminController::class, 'enrol'])->name('admissions.enrol');
+    Route::get('/admissions/{application}/documents/{document}', [AdmissionsAdminController::class, 'document'])->name('admissions.document');
+    Route::get('/registrations', [RegistrationApprovalController::class, 'index'])->name('registrations');
+    Route::post('/registrations/{enrollment}/approve', [RegistrationApprovalController::class, 'approve'])->name('registrations.approve');
+    Route::post('/registrations/{enrollment}/reject', [RegistrationApprovalController::class, 'reject'])->name('registrations.reject');
+    Route::get('/students/{student}', [StudentRecordsController::class, 'show'])->name('students.show');
+    Route::put('/students/{student}/assignment', [StudentRecordsController::class, 'assign'])->name('students.assign');
+    Route::post('/students/{student}/status', [StudentRecordsController::class, 'changeStatus'])->name('students.status');
+    Route::post('/students-promotion', [StudentRecordsController::class, 'bulkPromote'])->name('students.promote');
+});
+
+// Finance (bursar or institution administrator)
+Route::middleware(['auth', 'role:university-admin,bursar'])->prefix('finance')->name('finance.')->group(function () {
+    Route::get('/', [FinanceController::class, 'index'])->name('index');
+    Route::get('/setup', [FinanceController::class, 'setup'])->name('setup');
+    Route::post('/categories', [FinanceController::class, 'storeCategory'])->name('categories.store');
+    Route::post('/structures', [FinanceController::class, 'storeStructure'])->name('structures.store');
+    Route::delete('/structures/{structure}', [FinanceController::class, 'destroyStructure'])->name('structures.destroy');
+    Route::post('/invoices/generate', [FinanceController::class, 'generate'])->name('invoices.generate');
+    Route::get('/invoices/{invoice}', [FinanceController::class, 'showInvoice'])->name('invoices.show');
+    Route::post('/invoices/{invoice}/adjust', [FinanceController::class, 'adjust'])->name('invoices.adjust');
+    Route::post('/invoices/{invoice}/cancel', [FinanceController::class, 'cancel'])->name('invoices.cancel');
+    Route::post('/invoices/{invoice}/payments', [FinanceController::class, 'recordPayment'])->name('invoices.payments');
+    Route::post('/payments/{payment}/verify', [FinanceController::class, 'verify'])->name('payments.verify');
+    Route::get('/payments/{payment}/evidence', [FinanceController::class, 'evidence'])->name('payments.evidence');
+    Route::get('/report', [FinanceController::class, 'report'])->name('report');
+});
+
+// Lecturer: gradebook (CA + exam), attendance registers
+Route::middleware(['auth', 'role:lecturer'])->prefix('lecturer')->name('lecturer.')->group(function () {
+    Route::get('/gradebook/{course}', [LecturerGradebookController::class, 'show'])->name('gradebook');
+    Route::post('/gradebook/{course}', [LecturerGradebookController::class, 'save'])->name('gradebook.save');
+    Route::post('/gradebook/{course}/submit', [LecturerGradebookController::class, 'submit'])->name('gradebook.submit');
+    Route::post('/results/{result}/correction', [LecturerGradebookController::class, 'requestCorrection'])->name('results.correction');
+    Route::get('/registers', [LecturerRegisterController::class, 'index'])->name('registers');
+    Route::post('/registers/courses/{course}', [LecturerRegisterController::class, 'open'])->name('registers.open');
+    Route::get('/registers/{session}', [LecturerRegisterController::class, 'show'])->name('registers.show');
+    Route::post('/registers/{session}', [LecturerRegisterController::class, 'mark'])->name('registers.mark');
+    Route::post('/attendance-records/{attendance}/correct', [LecturerRegisterController::class, 'correct'])->name('attendance.correct');
+});
+
+// Student portal additions
+Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')->group(function () {
+    Route::get('/transcript', [StudentAcademicsController::class, 'transcript'])->name('transcript');
+    Route::get('/transcript.pdf', [StudentAcademicsController::class, 'transcriptPdf'])->middleware('throttle:10,1')->name('transcript.pdf');
+    Route::get('/attendance-summary', [StudentAcademicsController::class, 'attendanceSummary'])->name('attendance.summary');
+    Route::get('/fees', [StudentAcademicsController::class, 'fees'])->name('fees');
+    Route::post('/fees/{invoice}/payments', [StudentAcademicsController::class, 'submitPayment'])->middleware('throttle:user-writes')->name('fees.pay');
+    Route::get('/fees/receipts/{payment}', [StudentAcademicsController::class, 'receipt'])->name('fees.receipt');
+});
+
+// Parent portal additions
+Route::middleware(['auth', 'role:parent'])->prefix('parent')->name('parent.')->group(function () {
+    Route::get('/fees', [ParentPortalController::class, 'fees'])->name('fees');
+    Route::post('/fees/{invoice}/payments', [ParentPortalController::class, 'submitPayment'])->middleware('throttle:user-writes')->name('fees.pay');
+    Route::get('/fees/receipts/{payment}', [ParentPortalController::class, 'receipt'])->name('fees.receipt');
+    Route::get('/children/{student}/timetable', [ParentPortalController::class, 'timetable'])->name('children.timetable');
+});
+
+// Everyone signed in: notification centre, preferences, institution calendar, alumni profile
+Route::middleware('auth')->group(function () {
+    Route::get('/notifications', [NotificationCenterController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/{notification}/go', [NotificationCenterController::class, 'open'])->name('notifications.go');
+    Route::post('/notifications/read-all', [NotificationCenterController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::get('/notification-preferences', [NotificationCenterController::class, 'preferences'])->name('notifications.preferences');
+    Route::put('/notification-preferences', [NotificationCenterController::class, 'updatePreferences'])->name('notifications.preferences.update');
+    Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar');
+    Route::get('/alumni/profile', [AlumniController::class, 'edit'])->name('alumni.profile');
+    Route::put('/alumni/profile', [AlumniController::class, 'update'])->name('alumni.profile.update');
+    Route::delete('/alumni/profile', [AlumniController::class, 'destroy'])->name('alumni.profile.destroy');
+});

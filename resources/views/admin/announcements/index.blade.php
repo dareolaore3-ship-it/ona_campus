@@ -17,6 +17,7 @@
             <div><label for="ann-priority" class="form-label">Priority</label><select id="ann-priority" name="priority" class="form-input w-full">@foreach(['low', 'normal', 'high', 'urgent'] as $value)<option value="{{ $value }}" @selected(old('priority', 'normal') === $value)>{{ ucfirst($value) }}</option>@endforeach</select></div>
             <div><label for="ann-status" class="form-label">Status</label><select id="ann-status" name="status" class="form-input w-full"><option value="published" @selected(old('status', 'published') === 'published')>Publish now (notifies the audience)</option><option value="draft" @selected(old('status') === 'draft')>Save as draft</option></select></div>
             <div><label for="ann-expires" class="form-label">Expires on <span class="font-normal text-secondary-400">(optional)</span></label><input id="ann-expires" type="date" name="expires_at" value="{{ old('expires_at') }}" class="form-input w-full">@error('expires_at')<p class="form-error">{{ $message }}</p>@enderror</div>
+            <label class="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" name="is_public" value="1" class="form-check" @checked(old('is_public'))> Also show on the institution's public page (audience “All” only)</label>
             <div class="md:col-span-2"><button type="submit" class="btn-primary">Save announcement</button></div>
         </form>
     </details>

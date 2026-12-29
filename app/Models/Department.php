@@ -14,6 +14,7 @@ class Department extends Model
 
     protected $fillable = [
         'university_id',
+        'faculty_id',
         'name',
         'code',
         'description',
@@ -24,6 +25,16 @@ class Department extends Model
     protected $casts = [
         'is_active' => 'boolean',
     ];
+
+    public function faculty(): BelongsTo
+    {
+        return $this->belongsTo(Faculty::class);
+    }
+
+    public function programmes(): HasMany
+    {
+        return $this->hasMany(Programme::class);
+    }
 
     public function university(): BelongsTo
     {

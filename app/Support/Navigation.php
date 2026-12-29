@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Support\Facades\Route;
+
+/**
+ * Role-based navigation. Every entry points at a real, authorised route; an
+ * entry whose route does not exist is dropped rather than shown as a dead link.
+ */
+class Navigation
+{
+    /** @return array<int, array{title: ?string, items: array<int, array{label: string, route: string, icon: string, active: string}>}> */
+    public static function for(User $user): array
+    {
+        $slug = $user->role?->slug;
+        $school = $user->university?->isSchool() ?? false;
+        $teacher = $school ? 'Teachers' : 'Lecturers';
+
+        $groups = match ($slug) {
+            Role::SUPER_ADMIN => [
+                [null, [['Overview', 'superadmin.dashboard', 'layout-dashboard']]],
+                ['Platform', [
+                    ['Institutions', 'superadmin.universities', 'building-2', 'superadmin.universities*'],
+                    ['Users', 'superadmin.users', 'users', 'superadmin.users*'],
+                    ['Enquiries', 'superadmin.enquiries', 'mail', 'superadmin.enquiries*'],
+                ]],
+                ['Governance', [
+                    ['Reports', 'superadmin.reports', 'chart-column'],
+                    ['Audit log', 'superadmin.activity-logs', 'scroll-text'],
+                    ['System settings', 'superadmin.settings', 'settings'],
+                ]],
+            ],
+            Role::UNIVERSITY_ADMIN => [
+                [null, [['Overview', 'universityadmin.dashboard', 'layout-dashboard'], ['Notifications', 'notifications.index', 'bell', 'notifications.*']]],
+                ['People', [
+                    ['Students', 'universityadmin.students', 'graduation-cap', 'universityadmin.students*'],
+                    [$teacher, 'universityadmin.lecturers', 'user-round', 'universityadmin.lecturers*'],
+                    ['Applications & registry', 'registry.dashboard', 'user-plus', 'registry.*'],
+                    ['Parent links', 'universityadmin.parent-connections', 'heart-handshake'],
+                ]],
+                ['Academics', [
+                    ['Structure & sessions', 'universityadmin.academics', 'network', 'universityadmin.academics'],
+                    ['Departments', 'universityadmin.departments', 'landmark'],
+                    ['Courses', 'universityadmin.courses', 'book-open', 'universityadmin.courses*'],
+                    ['Timetable', 'universityadmin.timetable', 'calendar-range'],
+                    ['Attendance', 'universityadmin.attendance.report', 'clipboard-check', 'universityadmin.attendance*'],
+                    ['Results review', 'universityadmin.results.review', 'badge-check', 'universityadmin.results*'],
+                    ['Grading', 'universityadmin.grading', 'sliders-horizontal'],
+                ]],
+                ['Operations', [
+                    ['Finance', 'finance.index', 'wallet', 'finance.*'],
+                    ['Announcements', 'universityadmin.announcements', 'megaphone'],
+                    ['Events', 'universityadmin.events', 'calendar-days'],
+                    ['Enquiries', 'universityadmin.enquiries', 'mail'],
+                ]],
+                ['Institution', [
+                    ['Public profile', 'universityadmin.institution.edit', 'globe'],
+                    ['Settings', 'universityadmin.academics.settings', 'settings'],
+                    ['Audit log', 'universityadmin.audit-log', 'scroll-text'],
+                ]],
+            ],
+            Role::REGISTRAR => [
+                [null, [['Registry', 'registry.dashboard', 'layout-dashboard'], ['Notifications', 'notifications.index', 'bell', 'notifications.*']]],
+                ['Records', [
+                    ['Applications', 'registry.admissions', 'user-plus', 'registry.admissions*'],
+                    ['Registration approvals', 'registry.registrations', 'list-checks'],
+                ]],
+            ],
+            Role::BURSAR => [
+                [null, [['Finance overview', 'finance.index', 'layout-dashboard'], ['Notifications', 'notifications.index', 'bell', 'notifications.*']]],
+                ['Fees', [
+                    ['Fee setup', 'finance.setup', 'coins'],
+                ]],
+            ],
+            Role::LECTURER => [
+                [null, [['Overview', 'lecturer.dashboard', 'layout-dashboard'], ['Notifications', 'notifications.index', 'bell', 'notifications.*']]],
+                ['Teaching', [
+                    [$school ? 'My classes' : 'My courses', 'lecturer.courses', 'book-open', 'lecturer.courses*'],
+                    ['Attendance registers', 'lecturer.registers', 'clipboard-check', 'lecturer.registers*'],
+                    ['Results', 'lecturer.results', 'notebook-pen', 'lecturer.results*'],
+                    ['Timetable', 'lecturer.timetable', 'calendar-range'],
+                    ['Calendar', 'calendar', 'calendar-days'],
+                ]],
+                ['Connect', [['Messages', 'lecturer.messages', 'message-square'], ['Community', 'community.index', 'users', 'community.*']]],
+            ],
+            Role::STUDENT => [
+                [null, [['Overview', 'student.dashboard', 'layout-dashboard'], ['Notifications', 'notifications.index', 'bell', 'notifications.*']]],
+                ['Learning', [
+                    [$school ? 'Subjects' : 'Courses & registration', 'student.courses', 'book-open'],
+                    ['Timetable', 'student.timetable', 'calendar-range'],
+                    ['Attendance', 'student.attendance.summary', 'clipboard-check', 'student.attendance*'],
+                    ['Results', 'student.results', 'award'],
+                    ['Statement of result', 'student.transcript', 'file-text', 'student.transcript*'],
+                    ['GPA analytics', 'student.gpa-analytics', 'trending-up'],
+                    ['Calendar', 'calendar', 'calendar-days'],
+                ]],
+                ['Account', [
+                    ['Fees & payments', 'student.fees', 'wallet', 'student.fees*'],
+                    ['Parent access', 'student.parent-requests', 'heart-handshake'],
+                    ['Community', 'community.index', 'users', 'community.*'],
+                ]],
+            ],
+            Role::PARENT => [
+                [null, [['Overview', 'parent.dashboard', 'layout-dashboard'], ['Notifications', 'notifications.index', 'bell', 'notifications.*']]],
+                ['My children', [
+                    ['Link a child', 'parent.connect-child', 'user-plus'],
+                    ['Academic progress', 'parent.academic-progress', 'trending-up'],
+                    ['Attendance', 'parent.attendance-reports', 'clipboard-check'],
+                    ['Fees & payments', 'parent.fees', 'wallet', 'parent.fees*'],
+                ]],
+                ['Connect', [['Contact school', 'parent.teacher-communication', 'message-square'], ['Community', 'parent.community', 'users']]],
+            ],
+            Role::HOD, Role::FACULTY_OFFICER, Role::DEPARTMENT_OFFICER => [
+                [null, [['Overview', str_replace('-', '.', $slug) . '.dashboard', 'layout-dashboard']]],
+                ['Department', [
+                    ['Students', str_replace('-', '.', $slug) . '.students', 'graduation-cap'],
+                    [$teacher, str_replace('-', '.', $slug) . '.lecturers', 'user-round'],
+                    ['Courses', str_replace('-', '.', $slug) . '.courses', 'book-open'],
+                ]],
+            ],
+            default => [[null, [['Overview', 'dashboard', 'layout-dashboard'], ['Community', 'community.index', 'users']]]],
+        };
+
+        if ($slug === Role::STUDENT && $user->student?->enrollment_status === 'graduated') {
+            $groups[2][1][] = ['Alumni profile', 'alumni.profile', 'graduation-cap'];
+        }
+        if ($user->university_id && ! in_array($slug, [Role::SUPER_ADMIN], true)) {
+            $groups[] = ['Campus', [['Events', 'events.index', 'calendar-check']]];
+        }
+
+        return collect($groups)->map(fn ($g) => [
+            'title' => $g[0],
+            'items' => collect($g[1])->filter(fn ($i) => Route::has($i[1]))->map(fn ($i) => [
+                'label' => $i[0], 'route' => $i[1], 'icon' => $i[2], 'active' => $i[3] ?? $i[1],
+            ])->values()->all(),
+        ])->filter(fn ($g) => $g['items'])->values()->all();
+    }
+}

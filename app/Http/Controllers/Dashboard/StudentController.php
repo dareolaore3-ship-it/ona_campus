@@ -168,6 +168,16 @@ class StudentController extends Controller
         if ($existing?->status === 'enrolled') {
             return $this->error('You are already enrolled in this course.');
         }
+        if ($existing?->status === 'pending') {
+            return $this->error('Your registration for this course is already awaiting approval.');
+        }
+
+        $registration = app(\App\Services\Academic\CourseRegistrationService::class);
+        if ($blockers = $registration->blockers($student, $course, $academicYear, (string) $student->semester)) {
+            return $this->error(implode(' ', $blockers));
+        }
+        $needsApproval = $registration->requiresApproval($student);
+        $status = $needsApproval ? 'pending' : 'enrolled';
 
         $enrolledCount = Enrollment::where('course_id', $course->id)
             ->where('semester', $student->semester)
@@ -179,7 +189,7 @@ class StudentController extends Controller
         }
 
         if ($existing) {
-            $existing->update(['status' => 'enrolled', 'enrollment_date' => now()]);
+            $existing->update(['status' => $status, 'enrollment_date' => now(), 'approved_by' => null, 'approved_at' => null, 'decision_note' => null]);
         } else {
             Enrollment::create([
                 'student_id' => $student->id,
@@ -187,9 +197,13 @@ class StudentController extends Controller
                 'lecturer_id' => $course->lecturer_id,
                 'semester' => $student->semester,
                 'academic_year' => $academicYear,
-                'status' => 'enrolled',
+                'status' => $status,
                 'enrollment_date' => now(),
             ]);
+        }
+
+        if ($needsApproval) {
+            return $this->success('Registration for ' . $course->name . ' submitted. It will count once your department approves it.');
         }
 
         // Update total credits
@@ -204,11 +218,18 @@ class StudentController extends Controller
     {
         $student = $this->getStudent();
 
-        if ($enrollment->student_id !== $student->id || $enrollment->status !== 'enrolled') {
+        if ($enrollment->student_id !== $student->id || ! in_array($enrollment->status, ['enrolled', 'pending'], true)) {
             abort(403);
         }
+        if (Result::where('student_id', $student->id)->where('course_id', $enrollment->course_id)->where('academic_year', $enrollment->academic_year)->where('semester', $enrollment->semester)->exists()) {
+            return $this->error('This course already has a result recorded and can no longer be dropped. Contact your department.');
+        }
+        $wasEnrolled = $enrollment->status === 'enrolled';
 
         $enrollment->update(['status' => 'dropped']);
+        if (! $wasEnrolled) {
+            return $this->success('Registration request withdrawn.');
+        }
 
         // Update total credits
         if ($enrollment->course) {
@@ -222,7 +243,7 @@ class StudentController extends Controller
 
     private function currentAcademicYear(): string
     {
-        return now()->year . '-' . (now()->year + 1);
+        return app(\App\Services\Academic\AcademicCalendar::class)->currentAcademicYear($this->getStudent()?->university_id);
     }
 
     public function attendance(Request $request)

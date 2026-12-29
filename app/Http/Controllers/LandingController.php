@@ -74,15 +74,15 @@ class LandingController extends Controller
     private function featureList(): array
     {
         return [
-            ['title' => 'Students and courses', 'description' => 'Departments, courses, course registration with credit limits, timetables and lecturer allocation.', 'icon' => 'book'],
-            ['title' => 'Attendance', 'description' => 'Lecturers mark attendance for their own courses; students and approved parents see a private summary.', 'icon' => 'check'],
-            ['title' => 'Results and GPA', 'description' => 'Score entry, grading and publishing. Only published results are visible to students and parents.', 'icon' => 'chart'],
-            ['title' => 'Fees', 'description' => 'Record fees and payments per student and show balances in naira to students and approved parents.', 'icon' => 'wallet'],
-            ['title' => 'Consent-based parent access', 'description' => 'Parents request access with a student ID. Nothing is shared until the student approves, and the student can withdraw it at any time.', 'icon' => 'shield'],
-            ['title' => 'Announcements and events', 'description' => 'Targeted notices for students, parents or staff, plus an events calendar with optional public listing.', 'icon' => 'megaphone'],
-            ['title' => 'Community', 'description' => 'Discussion spaces private to each institution, with replies, reactions and moderation by the institution.', 'icon' => 'chat'],
-            ['title' => 'Messaging', 'description' => 'Direct messages between parents, students and lecturers, limited to people with a legitimate relationship.', 'icon' => 'mail'],
-            ['title' => 'Academic insights', 'description' => 'Rule-based flags for low attendance or falling grades. Runs on your own server: no paid AI service required.', 'icon' => 'spark'],
+            ['title' => 'Admissions', 'description' => 'Online applications with document upload, reference numbers, review, decisions, admission letters and one-click enrolment.', 'icon' => 'user-plus'],
+            ['title' => 'Courses and registration', 'description' => 'Course catalogue with prerequisites, credit limits, compulsory and elective courses, optional approval and full registration history.', 'icon' => 'book-open'],
+            ['title' => 'Attendance registers', 'description' => 'Lecturers mark a whole class at once. Percentages, low-attendance alerts and corrections that record who changed what and why.', 'icon' => 'clipboard-check'],
+            ['title' => 'Results, GPA and CGPA', 'description' => 'CA and examination entry against your own grading policy, review and approval before publication, audited corrections and statements of result.', 'icon' => 'award'],
+            ['title' => 'Fees with verified payments', 'description' => 'Fee structures, invoices, scholarships and receipts. A payment counts only after the bursary verifies it; no gateway fees.', 'icon' => 'wallet'],
+            ['title' => 'Consent-based parent access', 'description' => 'Parents request access with a student ID. Nothing is shared until the student approves, and the student can withdraw it at any time.', 'icon' => 'heart-handshake'],
+            ['title' => 'Timetables and calendar', 'description' => 'Class and examination timetables with clash detection for venues, lecturers and student cohorts, plus the academic calendar.', 'icon' => 'calendar-range'],
+            ['title' => 'Notifications', 'description' => 'In-app alerts for admissions, registration, results, attendance, fees and announcements, with preferences and no duplicates.', 'icon' => 'bell'],
+            ['title' => 'Alumni and community', 'description' => 'Opt-in alumni directory, institution-private discussion spaces, public events and announcements.', 'icon' => 'graduation-cap'],
         ];
     }
 

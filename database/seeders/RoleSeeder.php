@@ -98,6 +98,18 @@ class RoleSeeder extends Seeder
                 'is_active' => true,
             ],
             [
+                'name' => 'Bursar / Finance Officer', 'slug' => 'bursar',
+                'description' => 'Manages fee structures, invoices and verifies payments for one institution.',
+                'permissions' => ['dashboard.view', 'finance.manage', 'reports.view'],
+                'is_active' => true,
+            ],
+            [
+                'name' => 'Registrar', 'slug' => 'registrar',
+                'description' => 'Manages admissions, student records and course registration for one institution.',
+                'permissions' => ['dashboard.view', 'admissions.manage', 'students.manage', 'registration.manage'],
+                'is_active' => true,
+            ],
+            [
                 'name' => 'Department Officer', 'slug' => 'department-officer',
                 'description' => 'Department administration officer.',
                 'permissions' => ['dashboard.view', 'students.manage', 'courses.view', 'attendance.view'],

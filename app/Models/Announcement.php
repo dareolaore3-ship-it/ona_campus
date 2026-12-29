@@ -25,6 +25,7 @@ class Announcement extends Model
         'attachments',
         'views',
         'is_featured',
+        'is_public',
     ];
 
     protected $casts = [

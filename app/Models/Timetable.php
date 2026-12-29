@@ -12,7 +12,7 @@ class Timetable extends Model
 
     protected $fillable = [
         'course_id', 'lecturer_id', 'department_id', 'year', 'semester', 'academic_year',
-        'day', 'start_time', 'end_time', 'venue',
+        'day', 'start_time', 'end_time', 'venue', 'entry_type', 'exam_date',
     ];
 
     public function course(): BelongsTo { return $this->belongsTo(Course::class); }

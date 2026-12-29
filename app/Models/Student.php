@@ -19,6 +19,7 @@ class Student extends Model
         'user_id',
         'university_id',
         'department_id',
+        'programme_id',
         'student_id',
         'year',
         'semester',
@@ -34,6 +35,16 @@ class Student extends Model
         'cgpa' => 'decimal:2',
         'academic_history' => 'json',
     ];
+
+    public function programme(): BelongsTo
+    {
+        return $this->belongsTo(Programme::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
 
     public function user(): BelongsTo
     {
