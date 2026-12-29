@@ -175,24 +175,12 @@ class AcademicStructureController extends Controller
         return view('academics.settings', ['institution' => $this->institution()]);
     }
 
-    public function updateSettings(Request $request)
+    public function updateSettings(\App\Http\Requests\InstitutionSettingsRequest $request)
     {
-        $data = $request->validate([
-            'min_credits_per_term' => 'required|integer|min:0|max:60',
-            'max_credits_per_term' => 'required|integer|min:1|max:60|gte:min_credits_per_term',
-            'attendance_threshold' => 'required|integer|min:0|max:100',
-            'student_id_prefix' => 'nullable|string|max:12|regex:/^[A-Za-z0-9-]+$/',
-            'currency' => 'required|string|size:3',
-            'bank_payment_instructions' => 'nullable|string|max:2000',
-        ]);
+        $data = $request->settings();
         $institution = $this->institution();
         $before = $institution->settings ?? [];
-        $institution->putSettings($data + [
-            'results_require_approval' => $request->boolean('results_require_approval'),
-            'registration_requires_approval' => $request->boolean('registration_requires_approval'),
-            'late_counts_as_present' => $request->boolean('late_counts_as_present'),
-            'admissions_open' => $request->boolean('admissions_open'),
-        ]);
+        $institution->putSettings($data);
         $this->logActivity('institution.settings_updated', 'Academic and operational settings updated', get_class($institution), $institution->id, $before, $institution->settings);
 
         return $this->success('Settings saved.');

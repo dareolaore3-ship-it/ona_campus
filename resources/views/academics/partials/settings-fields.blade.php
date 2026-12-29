@@ -1,0 +1,36 @@
+{{-- Institution rules form fields; expects \$institution. Shared by the institution admin and super admin. --}}
+    <fieldset class="fieldset">
+        <legend class="fieldset-legend">Results</legend>
+        <label class="flex items-start gap-3 text-sm"><input type="checkbox" name="results_require_approval" value="1" class="form-check mt-0.5" @checked($institution->setting('results_require_approval'))>
+            <span><span class="font-medium">Results need approval before publication</span><span class="block text-ink-muted">Lecturers submit; an administrator approves and publishes. Recommended.</span></span></label>
+    </fieldset>
+    <fieldset class="fieldset">
+        <legend class="fieldset-legend">Course registration</legend>
+        <label class="flex items-start gap-3 text-sm"><input type="checkbox" name="registration_requires_approval" value="1" class="form-check mt-0.5" @checked($institution->setting('registration_requires_approval'))>
+            <span><span class="font-medium">Registrations need approval</span><span class="block text-ink-muted">Each registration waits for the registry or an administrator.</span></span></label>
+        <div class="field-grid mt-4">
+            <div><label class="form-label" for="min">Minimum units per term</label><input id="min" type="number" name="min_credits_per_term" min="0" max="60" class="form-input" value="{{ old('min_credits_per_term', $institution->setting('min_credits_per_term')) }}"></div>
+            <div><label class="form-label" for="max">Maximum units per term</label><input id="max" type="number" name="max_credits_per_term" min="1" max="60" class="form-input" value="{{ old('max_credits_per_term', $institution->setting('max_credits_per_term')) }}"></div>
+        </div>
+        <p class="form-help">The maximum is enforced when students register. The minimum is shown to students as guidance.</p>
+    </fieldset>
+    <fieldset class="fieldset">
+        <legend class="fieldset-legend">Attendance</legend>
+        <div><label class="form-label" for="thr">Minimum attendance (%)</label><input id="thr" type="number" name="attendance_threshold" min="0" max="100" class="form-input max-w-[10rem]" value="{{ old('attendance_threshold', $institution->setting('attendance_threshold')) }}"></div>
+        <p class="form-help">Students below this level (after at least three registers) get one alert per course and term; consenting guardians are told too.</p>
+        <label class="mt-4 flex items-center gap-3 text-sm"><input type="checkbox" name="late_counts_as_present" value="1" class="form-check" @checked($institution->setting('late_counts_as_present'))> Late arrivals count as attended</label>
+    </fieldset>
+    <fieldset class="fieldset">
+        <legend class="fieldset-legend">Admissions & records</legend>
+        <label class="flex items-start gap-3 text-sm"><input type="checkbox" name="admissions_open" value="1" class="form-check mt-0.5" @checked($institution->setting('admissions_open'))>
+            <span><span class="font-medium">Accept online applications</span><span class="block text-ink-muted">Applicants can apply to programmes marked “accepting applications” from your public page.</span></span></label>
+        <div class="mt-4"><label class="form-label" for="prefix">Student number prefix</label><input id="prefix" name="student_id_prefix" class="form-input max-w-[12rem]" value="{{ old('student_id_prefix', $institution->setting('student_id_prefix')) }}" placeholder="{{ $institution->code ?: 'STU' }}"><p class="form-help">New students get numbers like {{ strtoupper($institution->setting('student_id_prefix') ?: ($institution->code ?: 'STU')) }}/{{ now()->year }}/0001.</p></div>
+    </fieldset>
+    <fieldset class="fieldset lg:col-span-2">
+        <legend class="fieldset-legend">Fees</legend>
+        <div class="grid gap-4 sm:grid-cols-[10rem_1fr]">
+            <div><label class="form-label" for="cur">Currency</label><input id="cur" name="currency" maxlength="3" class="form-input uppercase" value="{{ old('currency', $institution->setting('currency')) }}"></div>
+            <div><label class="form-label" for="bank">Payment instructions shown to students and parents</label><textarea id="bank" name="bank_payment_instructions" rows="3" class="form-input" placeholder="Account name, bank and account number for school fees. Do not put passwords or PINs here.">{{ old('bank_payment_instructions', $institution->setting('bank_payment_instructions')) }}</textarea></div>
+        </div>
+        <p class="form-help">No online payment gateway is connected. Payers submit their bank reference and the bursary verifies it before the balance changes.</p>
+    </fieldset>

@@ -86,6 +86,10 @@ Route::middleware(['auth', 'role:super-admin'])
         Route::get('/universities/{university}/edit', [SuperAdminController::class, 'editUniversity'])->name('universities.edit');
         Route::put('/universities/{university}', [SuperAdminController::class, 'updateUniversity'])->name('universities.update');
         Route::delete('/universities/{university}', [SuperAdminController::class, 'destroyUniversity'])->name('universities.destroy');
+        Route::get('/universities/{university}/setup', [\App\Http\Controllers\SuperAdmin\InstitutionSetupController::class, 'show'])->name('universities.setup');
+        Route::post('/universities/{university}/grading', [\App\Http\Controllers\SuperAdmin\InstitutionSetupController::class, 'storeScale'])->name('universities.grading.store');
+        Route::post('/universities/{university}/grading/{scale}/default', [\App\Http\Controllers\SuperAdmin\InstitutionSetupController::class, 'makeDefault'])->whereNumber('scale')->name('universities.grading.default');
+        Route::put('/universities/{university}/settings', [\App\Http\Controllers\SuperAdmin\InstitutionSetupController::class, 'updateSettings'])->name('universities.settings.update');
         
         // Users Management
         Route::get('/users', [SuperAdminController::class, 'users'])->name('users');
