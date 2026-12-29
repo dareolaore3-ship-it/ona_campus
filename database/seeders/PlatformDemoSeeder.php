@@ -94,5 +94,22 @@ class PlatformDemoSeeder extends Seeder
                 User::firstOrCreate(['email' => $email], ['role_id' => $role->id, 'university_id' => $institution->id, 'name' => $name, 'password' => 'password', 'is_active' => true, 'email_verified_at' => now()]);
             }
         }
+
+        // Demo officer accounts (synthetic people): HOD and department officer of the demo
+        // lecturer's department (Computer Science when present), faculty officer of the faculty.
+        $departmentId = \App\Models\Lecturer::withoutGlobalScopes()->whereHas('user', fn ($q) => $q->where('email', 'lecturer@edusync.com'))->value('department_id')
+            ?? Department::withoutGlobalScopes()->where('university_id', $institution->id)->orderBy('id')->value('id');
+        $officers = [
+            Role::HOD => ['hod@edusync.com', 'Dr. Ngozi Adeyemi', ['department_id' => $departmentId]],
+            Role::DEPARTMENT_OFFICER => ['department-officer@edusync.com', 'Mr. Tunde Bakare', ['department_id' => $departmentId]],
+            Role::FACULTY_OFFICER => ['faculty-officer@edusync.com', 'Mrs. Funmi Okoro', ['faculty_id' => $faculty->id]],
+        ];
+        foreach ($officers as $slug => [$email, $name, $scope]) {
+            $role = Role::where('slug', $slug)->first();
+            if ($role) {
+                $user = User::firstOrCreate(['email' => $email], ['role_id' => $role->id, 'university_id' => $institution->id, 'name' => $name, 'password' => 'password', 'is_active' => true, 'email_verified_at' => now()]);
+                $user->forceFill(array_filter($scope, fn ($v) => $v !== null))->save();
+            }
+        }
     }
 }

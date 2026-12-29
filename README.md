@@ -99,6 +99,9 @@ All demo accounts use the password **`password`**:
 | Student (200 level, Computer Science) | `student@edusync.com` |
 | Parent of that student | `parent@edusync.com` |
 | Second parent (linked to STU-2024-002) | `parent2@edusync.com` |
+| Head of department (Computer Science) | `hod@edusync.com` |
+| Department officer (Computer Science) | `department-officer@edusync.com` |
+| Faculty officer (Science and Technology) | `faculty-officer@edusync.com` |
 
 The demo seeders refuse to run when `APP_ENV=production`. Never seed a production database.
 Change or remove every demo account before exposing an installation to the internet.

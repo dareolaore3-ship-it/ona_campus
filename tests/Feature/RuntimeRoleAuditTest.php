@@ -18,11 +18,14 @@ class RuntimeRoleAuditTest extends TestCase
 
         $university = University::firstOrFail();
         foreach ([Role::HOD, Role::FACULTY_OFFICER, Role::DEPARTMENT_OFFICER] as $slug) {
-            User::factory()->create([
-                'role_id' => Role::where('slug', $slug)->value('id'),
-                'university_id' => $university->id,
-                'email' => $slug . '@edusync.com',
-            ]);
+            // The demo seeder provides these accounts; create them only if it did not.
+            if (! User::where('email', $slug . '@edusync.com')->exists()) {
+                User::factory()->create([
+                    'role_id' => Role::where('slug', $slug)->value('id'),
+                    'university_id' => $university->id,
+                    'email' => $slug . '@edusync.com',
+                ]);
+            }
         }
 
         $dashboardRoutes = [
