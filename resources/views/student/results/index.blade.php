@@ -1,36 +1,52 @@
 @extends('layouts.app')
 @section('title', 'Results · ' . institution_name())
+@php
+    $p = $performance;
+    $filtered = collect(request()->only(['semester', 'academic_year']))->filter()->isNotEmpty();
+    $fmt = fn ($v) => $v !== null ? number_format((float) $v, 2) : '—';
+@endphp
 @section('content')
-<div class="animate-fade-in space-y-6">
-    <div class="page-header"><div><p class="eyebrow">ACADEMIC RECORD</p><h1 class="page-title">Published results</h1><p class="page-subtitle">Review the results released to your academic record.</p></div></div>
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="stat-card"><p class="text-sm text-secondary-500">Current GPA</p><p class="mt-1 text-2xl font-bold text-primary-700">{{ $performance['current_gpa'] !== null ? number_format($performance['current_gpa'], 2) : 'N/A' }}</p><p class="mt-1 text-xs text-secondary-500">Current academic period</p></div>
-        <div class="stat-card"><p class="text-sm text-secondary-500">CGPA</p><p class="mt-1 text-2xl font-bold text-primary-700">{{ $performance['cgpa'] !== null ? number_format($performance['cgpa'], 2) : 'N/A' }}</p><p class="mt-1 text-xs text-secondary-500">Published history</p></div>
-        <div class="stat-card"><p class="text-sm text-secondary-500">Credits earned</p><p class="mt-1 text-2xl font-bold text-text-primary">{{ $performance['total_credits_earned'] }}</p><p class="mt-1 text-xs text-secondary-500">Of {{ $performance['total_credits_attempted'] }} attempted</p></div>
-        <div class="stat-card"><p class="text-sm text-secondary-500">Academic standing</p><p class="mt-1 text-lg font-bold text-text-primary">{{ $performance['academic_status'] }}</p><p class="mt-1 text-xs text-secondary-500">Based on published results</p></div>
-    </div>
-    <div class="card overflow-hidden">
-        <div class="border-b border-border bg-surface-muted/60 p-5"><x-section-heading title="Course results" description="Published scores and grades from your academic record." /></div><div class="overflow-x-auto">
+<div class="space-y-6">
+    <x-page-header eyebrow="Learning" title="Results" subtitle="Only results your institution has published appear here. Scores still being entered or reviewed are not shown.">
+        <a href="{{ route('student.transcript') }}" class="btn-secondary"><x-icon name="file-text" class="h-4 w-4" /> Transcript</a>
+        <a href="{{ route('student.gpa-analytics') }}" class="btn-ghost">GPA trend</a>
+    </x-page-header>
+
+    <section aria-label="Summary" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <x-stat label="CGPA" :value="$fmt($p['cgpa'])" icon="trending-up" :hint="$p['academic_status']" />
+        <x-stat label="This semester GPA" :value="$fmt($p['current_gpa'])" icon="calendar-check" :hint="$p['previous_gpa'] !== null ? 'Last semester ' . $fmt($p['previous_gpa']) : 'No earlier semester'" />
+        <x-stat label="Credits earned" :value="number_format($p['total_credits_earned'])" icon="award" :hint="'of ' . number_format($p['total_credits_attempted']) . ' attempted'" />
+        <x-stat label="Courses failed" :value="number_format($p['failed_courses'])" icon="circle-alert" tone="accent" :hint="number_format($p['passed_courses']) . ' passed'" />
+    </section>
+
+    <form method="GET" class="flex flex-wrap items-end gap-3" aria-label="Filter results">
+        <div><label for="academic_year" class="form-label">Session</label><input id="academic_year" name="academic_year" value="{{ request('academic_year') }}" class="form-input w-40" placeholder="2026-2027" pattern="\d{4}-\d{4}"></div>
+        <div><label for="semester" class="form-label">Semester</label><select id="semester" name="semester" class="form-input w-36"><option value="">All</option>@foreach(['1' => 'First', '2' => 'Second', '3' => 'Third'] as $v => $l)<option value="{{ $v }}" @selected(request('semester') == $v)>{{ $l }}</option>@endforeach</select></div>
+        <button class="btn-secondary" type="submit">Show</button>@if($filtered)<a href="{{ route('student.results') }}" class="btn-ghost">All results</a>@endif
+    </form>
+
+    @if($results->isEmpty())
+        <x-empty :title="$filtered ? 'No published results for this selection' : 'No results published yet'" icon="notebook-pen">Results appear here as soon as your institution releases them. You will also get a notification.</x-empty>
+    @else
+        <div class="table-wrap">
             <table class="data-table">
-                <thead><tr><th>Course</th><th>Semester</th><th>Credits</th><th>Score</th><th>Grade</th><th>Grade point</th><th>Status</th></tr></thead>
+                <caption class="sr-only">Published results</caption>
+                <thead><tr><th scope="col">Course</th><th scope="col">Session</th><th scope="col" class="num">Units</th><th scope="col" class="num">Score</th><th scope="col">Grade</th><th scope="col" class="num">Points</th></tr></thead>
                 <tbody>
-                    @forelse($results as $result)
+                    @foreach($results as $result)
                         <tr>
-                            <td class="text-sm font-medium text-secondary-800"><span class="block">{{ $result->course->name }}</span><span class="text-xs font-normal text-secondary-500">{{ $result->course->code }}</span></td>
-                            <td class="text-sm">Sem {{ $result->semester }} {{ $result->academic_year }}</td>
-                            <td class="text-sm">{{ $result->credit_hours ?? $result->course->credits ?? 'N/A' }}</td>
-                            <td class="text-sm">{{ $result->total_score ?? 'N/A' }}</td>
-                            <td><span class="badge-{{ $result->getGradeColor() }}">{{ $result->grade ?? 'N/A' }}</span></td>
-                            <td class="text-sm">{{ $result->grade_points ?? 'N/A' }}</td>
-                            <td><span class="badge-success text-[10px]">{{ ucfirst($result->status) }}</span></td>
+                            <td><span class="font-mono text-xs text-ink-muted">{{ $result->course?->code }}</span><span class="block font-medium text-ink">{{ $result->course?->name }}</span></td>
+                            <td class="whitespace-nowrap">{{ ['1' => 'First', '2' => 'Second', '3' => 'Third'][(string) $result->semester] ?? $result->semester }} · {{ $result->academic_year }}</td>
+                            <td class="num">{{ $result->credit_hours ?? $result->course?->credits ?? '—' }}</td>
+                            <td class="num">{{ $result->total_score !== null ? rtrim(rtrim(number_format((float) $result->total_score, 1), '0'), '.') : '—' }}</td>
+                            <td><span class="badge-{{ $result->getGradeColor() }} min-w-8 justify-center">{{ $result->grade ?? '—' }}</span></td>
+                            <td class="num">{{ $result->grade_points !== null ? number_format((float) $result->grade_points, 1) : '—' }}</td>
                         </tr>
-                    @empty
-                        <tr><td colspan="7" class="p-0"><x-campus-empty-state title="No results published yet" description="Published course results will appear here when they are released." icon="book" /></td></tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
         </div>
-        <div class="p-4">{{ $results->links() }}</div>
-    </div>
+        {{ $results->links() }}
+    @endif
 </div>
 @endsection

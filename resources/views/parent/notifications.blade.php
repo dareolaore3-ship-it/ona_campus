@@ -1,20 +1,23 @@
 @extends('layouts.app')
 @section('title', 'Notifications · ' . institution_name())
 @section('content')
-<div class="animate-fade-in">
-    <div class="page-header"><h1 class="page-title">Notifications</h1><p class="page-subtitle">Your notifications</p></div>
-    <div class="card">
-        <div class="divide-y divide-secondary-100">
-            @forelse($notifications as $notification)
-                <div class="px-6 py-4">
-                    <p class="text-sm font-medium text-secondary-800">{{ $notification->title }}</p>
-                    <p class="text-xs text-secondary-500 mt-1">{{ $notification->message }}</p>
-                    <p class="text-[10px] text-secondary-400 mt-1">{{ $notification->getTimeAgo() }}</p>
-                </div>
-            @empty
-                <div class="px-6 py-12 text-center text-secondary-400">No notifications</div>
-            @endforelse
-        </div>
-    </div>
+<div class="space-y-6">
+    <x-page-header eyebrow="Inbox" title="Notifications" subtitle="Updates about your linked children: published results, attendance alerts, fees and messages from lecturers.">
+        <a href="{{ route('notifications.preferences') }}" class="btn-ghost"><x-icon name="sliders-horizontal" class="h-4 w-4" /> Preferences</a>
+        <a href="{{ route('notifications.index') }}" class="btn-secondary">Open full inbox</a>
+    </x-page-header>
+    @if($notifications->isEmpty())
+        <x-empty title="You're all caught up" icon="bell" />
+    @else
+        <ul class="card divide-y divide-line" role="list">
+            @foreach($notifications as $notification)
+                <li class="flex items-start gap-4 px-5 py-4 {{ $notification->is_read ? '' : 'bg-primary-50/40' }}">
+                    <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full {{ $notification->is_read ? 'bg-transparent' : 'bg-accent-500' }}" aria-hidden="true"></span>
+                    <span class="min-w-0 flex-1"><span class="block font-medium text-ink">{{ $notification->title }}</span><span class="block text-sm text-ink-soft">{{ $notification->message }}</span><span class="mt-1 block text-xs text-ink-muted">{{ $notification->getTimeAgo() }}</span></span>
+                </li>
+            @endforeach
+        </ul>
+        {{ method_exists($notifications, 'links') ? $notifications->links() : '' }}
+    @endif
 </div>
 @endsection
