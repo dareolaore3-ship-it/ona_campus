@@ -35,6 +35,17 @@ class AcademicStructureAndGradingTest extends TestCase
         $this->get(route('universityadmin.academics'))->assertOk()->assertSee('2030/2031');
     }
 
+    public function test_making_a_term_current_twice_keeps_it_current(): void
+    {
+        $a = $this->makeInstitution('AAA');
+        $session = AcademicSession::create(['university_id' => $a['institution']->id, 'name' => 'S', 'code' => '2030-2031']);
+        $term = AcademicTerm::create(['university_id' => $a['institution']->id, 'academic_session_id' => $session->id, 'name' => 'First', 'sequence' => 1]);
+        app(AcademicCalendar::class)->makeCurrent($term->load('session'));
+        app(AcademicCalendar::class)->makeCurrent($term);
+        $this->assertTrue($term->fresh()->is_current);
+        $this->assertTrue($session->fresh()->is_current);
+    }
+
     public function test_session_code_must_be_consecutive_years_and_unique_per_institution(): void
     {
         $a = $this->makeInstitution('AAA');

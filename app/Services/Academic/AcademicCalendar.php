@@ -64,8 +64,10 @@ class AcademicCalendar
     {
         AcademicTerm::withoutGlobalScope('institution')->where('university_id', $term->university_id)->update(['is_current' => false]);
         AcademicSession::withoutGlobalScope('institution')->where('university_id', $term->university_id)->update(['is_current' => false]);
-        $term->forceFill(['is_current' => true])->save();
-        $term->session->forceFill(['is_current' => true])->save();
+        // Query updates: the in-memory models may already say "current" and would not be saved.
+        AcademicTerm::withoutGlobalScope('institution')->whereKey($term->id)->update(['is_current' => true]);
+        AcademicSession::withoutGlobalScope('institution')->whereKey($term->academic_session_id)->update(['is_current' => true]);
+        $term->is_current = true;
         unset($this->cache[$term->university_id]);
     }
 

@@ -9,7 +9,7 @@
     <div class="mk-container relative grid gap-14 pb-16 pt-14 sm:pt-20 lg:grid-cols-[1.08fr_.92fr] lg:items-center lg:pb-24">
         <div class="motion-stagger">
             <p class="mk-eyebrow">For universities, polytechnics, colleges and schools</p>
-            <h1 class="mk-h1 mt-6">One campus record,<br class="hidden sm:block"> from <em class="font-normal italic text-primary-700">application</em> to <em class="font-normal italic text-accent-600">alumni</em>.</h1>
+            <h1 class="mk-h1 mt-6 lg:!text-[4.35rem]">One campus record, from <em class="font-normal italic text-primary-700">application</em> to <em class="font-normal italic text-accent-600">alumni</em>.</h1>
             <p class="mk-lead">{{ brand_name() }} runs the academic year for your institution: admissions, course registration, attendance, results and CGPA, fees and receipts, with parents kept informed only when students consent.</p>
             <div class="mt-9 flex flex-wrap items-center gap-3">
                 <a href="{{ route('contact') }}" class="btn-primary btn-lg">Request a demo <x-icon name="arrow-right" class="h-4 w-4" /></a>
@@ -19,7 +19,7 @@
         </div>
 
         {{-- Product composition: real interface patterns, filled with clearly labelled sample data. --}}
-        <figure class="relative mx-auto w-full max-w-[34rem]" aria-labelledby="hero-fig">
+        <figure class="relative mx-auto w-full max-w-[34rem] sm:pb-28" aria-labelledby="hero-fig">
             <figcaption id="hero-fig" class="sr-only">Illustration of three Ona Campus screens with sample data: a lecturer's gradebook, a class register and a verified fee receipt.</figcaption>
             <div class="reveal relative rounded-xl border border-line bg-white p-5 shadow-[0_30px_60px_-30px_rgba(20,32,28,.35)]">
                 <div class="flex items-center justify-between">
@@ -34,9 +34,9 @@
                         <tr><td class="py-2">Student C</td><td class="py-2 text-right tabular-nums">15</td><td class="py-2 text-right tabular-nums">37</td><td class="py-2 text-right font-semibold">C</td></tr>
                     </tbody>
                 </table>
-                <div class="mt-4 flex items-center gap-2 rounded-md bg-paper px-3 py-2 text-xs text-ink-soft"><x-icon name="shield-check" class="h-4 w-4 text-primary-700" /> Awaiting approval · grades follow the institution's 5.0 policy</div>
+                
             </div>
-            <div class="reveal absolute -bottom-10 -left-4 hidden w-60 rounded-xl border border-line bg-white p-4 shadow-[0_24px_50px_-28px_rgba(20,32,28,.4)] sm:block" style="transition-delay:120ms">
+            <div class="reveal absolute bottom-0 -left-6 hidden w-60 rounded-xl border border-line bg-white p-4 shadow-[0_24px_50px_-28px_rgba(20,32,28,.4)] sm:block" style="transition-delay:120ms">
                 <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted">Register · sample</p>
                 <div class="mt-3 grid grid-cols-6 gap-1.5" aria-hidden="true">
                     @foreach(['p','p','l','p','a','p','p','e','p','p','p','l'] as $s)
@@ -45,7 +45,7 @@
                 </div>
                 <p class="mt-3 text-xs text-ink-soft">Mark a whole class in one go. Corrections keep a reason.</p>
             </div>
-            <div class="reveal absolute -right-3 -top-8 hidden w-56 rounded-xl bg-ink p-4 text-white shadow-[0_24px_50px_-28px_rgba(20,32,28,.6)] sm:block" style="transition-delay:220ms">
+            <div class="reveal absolute -right-6 bottom-6 hidden w-56 rounded-xl bg-ink p-4 text-white shadow-[0_24px_50px_-28px_rgba(20,32,28,.6)] sm:block" style="transition-delay:220ms">
                 <div class="flex items-center gap-2 text-xs text-white/70"><x-icon name="badge-check" class="h-4 w-4 text-accent-300" /> Payment verified</div>
                 <p class="mt-2 font-display text-2xl font-semibold">Receipt issued</p>
                 <p class="mt-1 text-xs text-white/60">Balances move only after the bursary confirms the bank reference.</p>

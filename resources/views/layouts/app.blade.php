@@ -10,7 +10,8 @@
         @auth<meta name="robots" content="noindex">@endauth
 
         <!-- Scripts -->
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        <script>document.documentElement.classList.add('js')</script>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased">
         <a href="#main-content" class="skip-link">Skip to main content</a>

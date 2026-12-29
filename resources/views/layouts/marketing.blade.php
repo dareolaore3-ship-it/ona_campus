@@ -10,6 +10,7 @@
     <meta property="og:description" content="@yield('meta_description', config('brand.tagline'))">
     <meta property="og:type" content="website">
     <link rel="canonical" href="{{ url()->current() }}">
+    <script>document.documentElement.classList.add('js')</script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-paper font-sans text-ink antialiased">

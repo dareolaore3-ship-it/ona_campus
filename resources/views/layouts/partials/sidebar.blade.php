@@ -1,7 +1,7 @@
 @php($navGroups = \App\Support\Navigation::for(auth()->user()))
 <div id="sidebarOverlay" class="fixed inset-0 z-40 hidden bg-ink/60 lg:hidden" aria-hidden="true"></div>
 
-<aside id="sidebar" class="sidebar -translate-x-full" aria-label="Main navigation">
+<aside id="sidebar" class="sidebar -translate-x-full lg:translate-x-0" aria-label="Main navigation">
     <div class="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 px-5">
         <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center gap-2.5 rounded-md">
             <x-application-logo class="h-8 w-8 shrink-0" />

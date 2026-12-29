@@ -76,9 +76,23 @@ class StudentController extends Controller
             ->latest('requested_at')
             ->get();
 
+        $calendar = app(\App\Services\Academic\AcademicCalendar::class);
+        $term = $calendar->currentTerm($student->university_id);
+        $registrationOpen = $calendar->registrationOpen($student->university_id);
+        $todayClasses = Timetable::with('course')->where('entry_type', 'class')
+            ->whereIn('course_id', $currentEnrollments->pluck('course_id'))
+            ->where('day', now()->format('l'))->orderBy('start_time')->get();
+        $invoiceBalance = \App\Models\Invoice::where('student_id', $student->id)->whereNull('cancelled_at')->get()->sum(fn ($i) => $i->balance());
+        $hasInvoices = \App\Models\Invoice::where('student_id', $student->id)->exists();
+        $pendingRegistrations = Enrollment::where('student_id', $student->id)->where('status', 'pending')->count();
+        $cgpa = app(\App\Services\Academic\GpaCalculator::class)->cgpa($student);
+        $scale = app(\App\Services\Academic\GradingService::class)->defaultScale($student->university_id);
+        $attendanceSummary = app(\App\Services\Academic\AttendanceService::class)->summary($student);
+
         $this->logActivity('viewed_dashboard', 'Student accessed dashboard');
 
         return view('dashboard.student', compact(
+            'term', 'registrationOpen', 'todayClasses', 'invoiceBalance', 'hasInvoices', 'pendingRegistrations', 'cgpa', 'scale', 'attendanceSummary',
             'stats',
             'currentEnrollments',
             'recentResults',

@@ -1,65 +1,93 @@
 @extends('layouts.app')
-
-@section('title', 'Student Dashboard · ' . institution_name())
-
+@section('title', 'Student overview · ' . institution_name())
 @php
-    $studentProfile = auth()->user()->student;
-    $academicSession = now()->year . '-' . (now()->year + 1);
-    $attendanceTotal = $attendanceStats['total'] ?? 0;
-    $courseCount = $currentEnrollments->count();
-    $paymentProgress = $paymentSummary['total_due'] > 0
-        ? min(100, ($paymentSummary['total_paid'] / $paymentSummary['total_due']) * 100)
-        : 0;
+    $student = auth()->user()->student;
+    $firstName = \Illuminate\Support\Str::of(auth()->user()->name)->explode(' ')->first();
+    $attendancePct = $attendanceSummary['percentage'] ?? ($attendanceStats['total'] ?? 0 ? $stats['attendance_rate'] : null);
+    $threshold = (float) (current_institution()?->setting('attendance_threshold') ?? 75);
+    $balance = $hasInvoices ? $invoiceBalance : ($paymentSummary['total_due'] ?? 0) - ($paymentSummary['total_paid'] ?? 0);
+    $currency = current_institution()?->setting('currency') ?? 'NGN';
+    $hour = now()->hour;
+    $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
 @endphp
-
 @section('content')
-<div class="motion-stagger space-y-7">
-    <x-university-hero :eyebrow="institution_name() . ' · Student Portal'" :title="'Welcome back, ' . auth()->user()->name" description="Your academic journey at a glance. Keep track of learning, progress, attendance, and the next steps in your semester." :session="$academicSession" :semester="'Semester ' . ($stats['current_semester'] ?? 'N/A')" :role="'Year ' . ($stats['current_year'] ?? 'N/A')">
-        <a href="{{ route('student.results') }}" class="btn-primary">View Results <span aria-hidden="true">→</span></a>
-        <a href="{{ route('student.courses') }}" class="btn-secondary border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white">My Courses</a>
-    </x-university-hero>
-
-    <section class="grid gap-6 lg:grid-cols-[1.25fr_.75fr]" aria-label="Student identity and academic context">
-        <div class="card flex flex-col justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
-            <div class="flex items-center gap-4">
-                <img src="{{ auth()->user()->getAvatarUrl() }}" alt="{{ auth()->user()->name }}" class="h-16 w-16 rounded-2xl object-cover ring-4 ring-primary-50">
-                <div><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Student identity</p><h2 class="mt-1 font-display text-xl font-bold text-text-primary">{{ auth()->user()->name }}</h2><p class="mt-1 text-sm text-text-secondary">{{ $studentProfile?->student_id ?? 'Student ID unavailable' }}</p></div>
-            </div>
-            <div class="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:text-right"><div><p class="text-xs text-text-muted">Department</p><p class="mt-0.5 font-semibold text-text-primary">{{ $studentProfile?->department?->name ?? 'Not assigned' }}</p></div><div><p class="text-xs text-text-muted">Level</p><p class="mt-0.5 font-semibold text-text-primary">Year {{ $stats['current_year'] ?? 'N/A' }}</p></div></div>
-        </div>
-        <div class="card p-5 sm:p-6"><x-section-heading title="Academic context" description="Your current study period" /><x-academic-context :session="$academicSession" :semester="'Semester ' . ($stats['current_semester'] ?? 'N/A')" status="Active student" /></div>
-    </section>
-
-    <section aria-labelledby="overview-heading">
-        <x-section-heading id="overview-heading" title="Academic overview" description="The signals that matter most this semester" />
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <article class="stat-card card-hover border-l-4 border-l-primary-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Current GPA</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ number_format($stats['current_gpa'] ?? 0, 2) }}</p><p class="mt-2 text-xs text-text-muted">Semester performance</p></div><div class="stat-icon" aria-hidden="true">⌁</div></div></article>
-            <article class="stat-card card-hover border-l-4 border-l-success-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Attendance</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ $stats['attendance_rate'] }}%</p><p class="mt-2 text-xs {{ $stats['attendance_rate'] >= 75 ? 'text-success-600' : 'text-warning-600' }}">{{ $stats['attendance_rate'] >= 75 ? 'On track' : 'Needs attention' }}</p></div><div class="stat-icon bg-success-50 text-success-700" aria-hidden="true">✓</div></div></article>
-            <article class="stat-card card-hover border-l-4 border-l-info-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Registered courses</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ $courseCount }}</p><p class="mt-2 text-xs text-text-muted">{{ $stats['total_credits'] }} total credits</p></div><div class="stat-icon bg-info-50 text-info-700" aria-hidden="true">▤</div></div></article>
-            <article class="stat-card card-hover border-l-4 border-l-warning-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Outstanding fees</p><p class="mt-2 font-display text-2xl font-extrabold text-text-primary">₦{{ number_format($paymentSummary['balance'], 2) }}</p><p class="mt-2 text-xs {{ $paymentSummary['balance'] > 0 ? 'text-warning-600' : 'text-success-600' }}">{{ $paymentSummary['balance'] > 0 ? 'Payment required' : 'Account settled' }}</p></div><div class="stat-icon bg-warning-50 text-warning-700" aria-hidden="true">₦</div></div></article>
+<div class="space-y-8">
+    <section class="university-hero motion-enter" aria-labelledby="welcome">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-300">{{ $term ? $term->name . ' · ' . $term->session?->name : 'Student portal' }}</p>
+        <h1 id="welcome" class="mt-3 font-display text-3xl font-semibold sm:text-4xl">{{ $greeting }}, {{ $firstName }}.</h1>
+        <p class="mt-2 max-w-2xl text-white/70">{{ $student?->student_id }} · {{ $student?->programme?->name ?? $student?->department?->name ?? 'Department not assigned' }} · Level {{ $student?->year }}</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+            @if($registrationOpen)
+                <a href="{{ route('student.courses') }}" class="btn bg-white text-ink hover:bg-paper"><x-icon name="list-checks" class="h-4 w-4" /> Course registration is open</a>
+            @endif
+            <a href="{{ route('student.results') }}" class="btn border border-white/20 text-white hover:bg-white/10">My results</a>
+            <a href="{{ route('student.timetable') }}" class="btn border border-white/20 text-white hover:bg-white/10">Timetable</a>
         </div>
     </section>
 
-    <section class="grid gap-6 lg:grid-cols-[1.35fr_.65fr]" aria-label="Academic progress and actions">
-        <div class="card p-6"><x-section-heading title="Academic progress" description="A clear view of your current performance" /><div class="grid gap-6 md:grid-cols-2 md:items-center"><div class="rounded-2xl bg-primary-800 p-6 text-white"><p class="text-xs font-bold uppercase tracking-[.16em] text-primary-200">Cumulative GPA</p><p class="mt-3 font-display text-5xl font-extrabold">{{ number_format($stats['cgpa'] ?? 0, 2) }}</p><p class="mt-2 text-sm text-primary-100">{{ $stats['academic_status'] }}</p><a href="{{ route('student.gpa-analytics') }}" class="mt-5 inline-flex text-sm font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white">Explore GPA analytics →</a></div><div class="space-y-6"><x-academic-progress label="Attendance" :value="$stats['attendance_rate']" description="Across recorded attendance" /><x-academic-progress label="Paid fees" :value="$paymentProgress" description="Payment completion" /><div class="flex items-center justify-between border-t border-border pt-4 text-sm"><span class="text-text-secondary">Passed courses</span><span class="font-bold text-success-700">{{ $stats['passed_courses'] }}</span><span class="text-text-muted">Failed {{ $stats['failed_courses'] }}</span></div></div></div></div>
-        <div class="card p-6"><x-section-heading title="Quick actions" description="Common academic destinations" /><div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">@foreach([['route' => 'student.results', 'label' => 'View results', 'icon' => '▥'], ['route' => 'student.courses', 'label' => 'Manage courses', 'icon' => '▤'], ['route' => 'student.attendance', 'label' => 'Attendance records', 'icon' => '✓'], ['route' => 'student.timetable', 'label' => 'Class timetable', 'icon' => '◷'], ['route' => 'student.payments', 'label' => 'Fees & payments', 'icon' => '₦'], ['route' => 'student.notifications', 'label' => 'Notifications', 'icon' => '•']] as $action)<a href="{{ route($action['route']) }}" class="group flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-sm font-semibold text-text-secondary transition hover:border-primary-100 hover:bg-primary-soft hover:text-primary-700"><span class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-primary-700 transition group-hover:bg-white">{{ $action['icon'] }}</span><span>{{ $action['label'] }}</span><span class="ml-auto text-text-muted transition group-hover:translate-x-1">→</span></a>@endforeach</div></div>
+    @if($pendingParentLinks->isNotEmpty())
+        <section class="notice-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="parent-request-title">
+            <div><h2 id="parent-request-title" class="font-semibold">{{ $pendingParentLinks->count() }} {{ \Illuminate\Support\Str::plural('guardian', $pendingParentLinks->count()) }} asked to follow your progress</h2><p class="text-sm text-ink-muted">Nothing is shared until you approve. You can withdraw access at any time.</p></div>
+            <a href="{{ route('student.parent-requests') }}" class="btn-primary">Review requests</a>
+        </section>
+    @endif
+
+    <section aria-label="Key figures" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 motion-stagger">
+        <x-stat label="CGPA" :value="$cgpa !== null ? number_format($cgpa, 2) : '—'" icon="award" :hint="$cgpa !== null ? 'GPA this term ' . number_format($stats['current_gpa'] ?? 0, 2) . ($scale ? ' · ' . number_format($scale->max_point, 1) . ' scale' : '') : 'Appears when results are published'" />
+        <x-stat label="Attendance" :value="$attendancePct !== null ? $attendancePct . '%' : '—'" icon="clipboard-check" :hint="$attendancePct !== null && $attendancePct < $threshold ? 'Below the required ' . $threshold . '%' : 'Required: ' . $threshold . '%'" />
+        <x-stat label="Registered courses" :value="$currentEnrollments->count()" icon="book-open" :hint="$pendingRegistrations ? $pendingRegistrations . ' awaiting approval' : $stats['total_credits'] . ' credit units recorded'" />
+        <x-stat label="Fees outstanding" :value="$currency . ' ' . number_format(max(0, $balance), 2)" icon="wallet" tone="accent" :hint="$balance > 0 ? 'See fees & payments' : 'Nothing outstanding'" />
     </section>
 
-    <section class="grid gap-6 lg:grid-cols-[1.2fr_.8fr]" aria-label="Courses and results">
-        <div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><h2 class="font-display text-lg font-bold text-text-primary">My courses</h2><p class="mt-1 text-sm text-text-secondary">Your registered courses for this academic period</p></div><a href="{{ route('student.courses') }}" class="text-sm font-semibold text-primary-700 hover:text-primary-800">View all →</a></div><div class="divide-y divide-border">@forelse($currentEnrollments as $enrollment)<div class="group flex items-center gap-4 px-6 py-4 transition hover:bg-primary-soft/50"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-sm font-bold text-primary-700" aria-hidden="true">▤</div><div class="min-w-0 flex-1"><p class="truncate text-sm font-bold text-text-primary">{{ $enrollment->course->code }}</p><p class="truncate text-sm text-text-secondary">{{ $enrollment->course->name }}</p></div><div class="hidden text-right sm:block">@if($enrollment->course->lecturer)<p class="max-w-[160px] truncate text-xs text-text-secondary">{{ $enrollment->course->lecturer->user->name }}</p>@endif<p class="mt-1 text-xs text-text-muted">{{ $enrollment->course->credits }} credits</p></div><span class="badge-success shrink-0"><span aria-hidden="true">✓</span> Enrolled</span></div>@empty<x-campus-empty-state title="No courses registered" description="Your registered courses will appear here for the current academic period."><x-slot:action><a href="{{ route('student.courses') }}" class="btn-primary btn-sm">Register courses</a></x-slot:action></x-campus-empty-state>@endforelse</div></div>
-        <div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><h2 class="font-display text-lg font-bold text-text-primary">Recent results</h2><p class="mt-1 text-sm text-text-secondary">Published academic outcomes</p></div><a href="{{ route('student.results') }}" class="text-sm font-semibold text-primary-700 hover:text-primary-800">Full results →</a></div><div class="divide-y divide-border">@forelse($recentResults as $result)<div class="flex items-center justify-between gap-3 px-6 py-4"><div class="min-w-0"><p class="truncate text-sm font-semibold text-text-primary">{{ $result->course->name }}</p><p class="mt-1 text-xs text-text-muted">{{ $result->semester }} · {{ $result->academic_year }}</p></div><div class="text-right"><span class="badge-{{ $result->getGradeColor() }}">{{ $result->grade ?? 'N/A' }}</span>@if($result->total_score)<p class="mt-1 text-xs text-text-muted">{{ $result->total_score }}%</p>@endif</div></div>@empty<x-campus-empty-state icon="book" title="No results published" description="Published results will appear here once they are available." />@endforelse</div></div>
-    </section>
+    <div class="grid gap-6 xl:grid-cols-[1.35fr_.65fr]">
+        <section class="card" aria-labelledby="courses-h">
+            <div class="card-header"><h2 id="courses-h" class="card-title">This term's courses</h2><a href="{{ route('student.courses') }}" class="link text-sm">Manage</a></div>
+            @if($currentEnrollments->isEmpty())
+                <div class="card-body"><x-empty title="You are not enrolled in any courses yet" icon="book-open">@if($registrationOpen)<a class="link" href="{{ route('student.courses') }}">Register for your courses</a> while registration is open.@else Registration opens when your institution announces it.@endif</x-empty></div>
+            @else
+                <ul class="divide-y divide-line" role="list">
+                    @foreach($currentEnrollments as $enrollment)
+                        <li class="flex items-center justify-between gap-4 px-5 py-3.5">
+                            <div class="min-w-0"><p class="truncate font-medium text-ink">{{ $enrollment->course?->name }}</p><p class="text-xs text-ink-muted">{{ $enrollment->course?->code }} · {{ $enrollment->course?->credits }} units · {{ $enrollment->course?->isCompulsory() ? 'Compulsory' : 'Elective' }}</p></div>
+                            <x-status-badge :status="$enrollment->status" />
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+        <section class="card" aria-labelledby="today-h">
+            <div class="card-header"><h2 id="today-h" class="card-title">Today · {{ now()->format('l') }}</h2><a href="{{ route('student.timetable') }}" class="link text-sm">Week</a></div>
+            <ul class="divide-y divide-line" role="list">
+                @forelse($todayClasses as $class)
+                    <li class="flex gap-4 px-5 py-3 text-sm"><span class="w-24 shrink-0 tabular-nums text-ink-muted">{{ substr($class->start_time, 0, 5) }}–{{ substr($class->end_time, 0, 5) }}</span><span><span class="font-medium text-ink">{{ $class->course?->code }}</span> · {{ $class->venue }}</span></li>
+                @empty
+                    <li class="px-5 py-6 text-sm text-ink-muted">No classes scheduled today.</li>
+                @endforelse
+            </ul>
+        </section>
+    </div>
 
-    <section class="grid gap-6 lg:grid-cols-3" aria-label="Attendance timetable and fees">
-        <div class="card p-6"><x-section-heading title="Attendance" description="Recorded attendance summary" /><div class="flex items-center gap-5"><div class="relative flex h-28 w-28 shrink-0 items-center justify-center rounded-full" style="background: conic-gradient(#2563eb {{ $stats['attendance_rate'] }}%, #e2e8f0 0)"><div class="flex h-20 w-20 items-center justify-center rounded-full bg-white font-display text-xl font-extrabold text-text-primary">{{ $stats['attendance_rate'] }}%</div></div><div class="space-y-2 text-sm"><p><span class="font-bold text-success-700">{{ $attendanceStats['present'] }}</span> Present</p><p><span class="font-bold text-danger-700">{{ $attendanceStats['absent'] }}</span> Absent</p><p><span class="font-bold text-warning-700">{{ $attendanceStats['late'] }}</span> Late</p><p><span class="font-bold text-info-700">{{ $attendanceStats['excused'] }}</span> Excused</p></div></div><a href="{{ route('student.attendance') }}" class="mt-6 inline-flex text-sm font-semibold text-primary-700 hover:text-primary-800">View attendance records →</a></div>
-        <div class="card p-6"><x-section-heading title="Class timetable" description="Your schedule at a glance" /><x-campus-empty-state icon="calendar" title="Open your timetable" description="Your detailed class schedule is available in the timetable area."><x-slot:action><a href="{{ route('student.timetable') }}" class="btn-secondary btn-sm">View timetable</a></x-slot:action></x-campus-empty-state></div>
-        <div class="card p-6"><x-section-heading title="Fee status" description="Keep your account on track" /><div class="mb-5 flex items-end justify-between"><div><p class="text-xs text-text-muted">Outstanding balance</p><p class="mt-1 font-display text-2xl font-extrabold text-text-primary">₦{{ number_format($paymentSummary['balance'], 2) }}</p></div><span class="badge-{{ $paymentSummary['balance'] > 0 ? 'warning' : 'success' }}">{{ $paymentSummary['balance'] > 0 ? 'Due' : 'Settled' }}</span></div><div class="progress-track"><div class="progress-value" style="width: {{ $paymentProgress }}%"></div></div><p class="mt-2 text-xs text-text-muted">₦{{ number_format($paymentSummary['total_paid'], 2) }} paid of ₦{{ number_format($paymentSummary['total_due'], 2) }}</p>@if($paymentSummary['overdue_count'] > 0)<div class="alert-danger mt-5"><span aria-hidden="true">!</span><span>{{ $paymentSummary['overdue_count'] }} overdue payment(s) need attention.</span></div>@endif<a href="{{ route('student.payments') }}" class="mt-5 inline-flex text-sm font-semibold text-primary-700 hover:text-primary-800">Open payments →</a></div>
-    </section>
-
-    <section class="grid gap-6 lg:grid-cols-[1.2fr_.8fr]" aria-label="Announcements and connections">
-        <div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><h2 class="font-display text-lg font-bold text-text-primary">University announcements</h2><p class="mt-1 text-sm text-text-secondary">Recent updates for students</p></div><a href="{{ route('student.notifications') }}" class="text-sm font-semibold text-primary-700 hover:text-primary-800">Notifications →</a></div><div class="space-y-3 p-5">@forelse($recentAnnouncements as $announcement)<article class="notice-card"><p class="text-xs font-semibold uppercase tracking-wide text-primary-700">{{ $announcement->target_audience ?? 'University notice' }}</p><h3 class="mt-1 font-semibold text-text-primary">{{ $announcement->title }}</h3><p class="mt-1 line-clamp-2 text-sm leading-6 text-text-secondary">{{ $announcement->content }}</p><p class="mt-3 text-xs text-text-muted">{{ $announcement->published_at?->format('M d, Y') ?? $announcement->created_at?->format('M d, Y') }}</p></article>@empty<x-campus-empty-state icon="bell" title="No announcements yet" description="University notices for students will appear here." />@endforelse</div></div>
-        <div class="space-y-6">@if($pendingParentLinks->isNotEmpty())<div class="card border-l-4 border-l-primary-600 p-6" role="region" aria-labelledby="parent-request-title"><p class="text-xs font-bold uppercase tracking-[.16em] text-primary-700">Family connection</p><h2 id="parent-request-title" class="mt-2 font-display text-lg font-bold text-text-primary">Parent connection request</h2><p class="mt-2 text-sm leading-6 text-text-secondary">{{ $pendingParentLinks->first()->parent->user->name }} is waiting for your approval to connect to your student account.</p><div class="mt-5 flex flex-wrap gap-2"><a href="{{ route('student.parent-requests') }}" class="btn-primary btn-sm">Review request</a><span class="badge-warning self-center">{{ $pendingParentLinks->count() }} pending</span></div></div>@else<div class="card p-6"><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Family connection</p><h2 class="mt-2 font-display text-lg font-bold text-text-primary">Parent connection</h2><p class="mt-2 text-sm leading-6 text-text-secondary">Manage parent connection requests and review who can access permitted academic information.</p><a href="{{ route('student.parent-requests') }}" class="mt-5 inline-flex text-sm font-semibold text-primary-700 hover:text-primary-800">Manage connection →</a></div>@endif<div class="card p-6"><div class="flex items-center justify-between"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Academic community</p><h2 class="mt-2 font-display text-lg font-bold text-text-primary">Join the conversation</h2></div><span class="stat-icon" aria-hidden="true">•••</span></div><p class="mt-2 text-sm leading-6 text-text-secondary">Explore academic discussions and stay connected with the university community.</p><a href="{{ route('student.community') }}" class="mt-5 inline-flex text-sm font-semibold text-primary-700 hover:text-primary-800">Open community →</a></div></div>
-    </section>
+    <div class="grid gap-6 lg:grid-cols-2">
+        <section class="card" aria-labelledby="results-h">
+            <div class="card-header"><h2 id="results-h" class="card-title">Recent results</h2><a href="{{ route('student.transcript') }}" class="link text-sm">Statement of result</a></div>
+            <ul class="divide-y divide-line" role="list">
+                @forelse($recentResults as $result)
+                    <li class="flex items-center justify-between px-5 py-3 text-sm"><span><span class="font-medium text-ink">{{ $result->course?->code }}</span> {{ $result->course?->name }}</span><span class="font-display text-lg font-semibold">{{ $result->grade }}</span></li>
+                @empty
+                    <li class="px-5 py-6 text-sm text-ink-muted">No published results yet.</li>
+                @endforelse
+            </ul>
+        </section>
+        <section class="card" aria-labelledby="ann-h">
+            <div class="card-header"><h2 id="ann-h" class="card-title">Announcements</h2><a href="{{ route('notifications.index') }}" class="link text-sm">Notifications @if($unreadNotifications)<span class="badge-accent ml-1">{{ $unreadNotifications }}</span>@endif</a></div>
+            <ul class="divide-y divide-line" role="list">
+                @forelse($recentAnnouncements as $announcement)
+                    <li class="px-5 py-3"><p class="font-medium text-ink">{{ $announcement->title }}</p><p class="text-sm text-ink-muted">{{ \Illuminate\Support\Str::limit(strip_tags($announcement->content), 120) }}</p></li>
+                @empty
+                    <li class="px-5 py-6 text-sm text-ink-muted">No announcements right now.</li>
+                @endforelse
+            </ul>
+        </section>
+    </div>
 </div>
 @endsection
-

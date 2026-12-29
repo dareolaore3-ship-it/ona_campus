@@ -16,7 +16,7 @@ class LandingController extends Controller
     public function index()
     {
         $features = $this->featureList();
-        $institutions = University::active()->where('public_profile_enabled', true)->orderBy('name')->limit(12)->get(['name', 'slug', 'type', 'city', 'state']);
+        $institutions = University::active()->where('public_profile_enabled', true)->whereNotNull('slug')->orderBy('name')->limit(12)->get(['name', 'slug', 'type', 'city', 'state']);
 
         return view('landing.index', compact('features', 'institutions'));
     }

@@ -1,0 +1,96 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\AcademicSession;
+use App\Models\AcademicTerm;
+use App\Models\CalendarEntry;
+use App\Models\Department;
+use App\Models\Faculty;
+use App\Models\FeeCategory;
+use App\Models\FeeStructure;
+use App\Models\GradingScale;
+use App\Models\Programme;
+use App\Models\Role;
+use App\Models\University;
+use App\Models\User;
+use App\Models\Venue;
+use App\Services\Academic\AcademicCalendar;
+use Illuminate\Database\Seeder;
+
+/**
+ * Synthetic configuration for the demo institution so every new module can be
+ * explored straight after `php artisan migrate --seed`: a current session and
+ * term with registration open, a 5.0 grading scale, a faculty and programmes,
+ * fee structures, venues, calendar dates, and registrar/bursar demo accounts.
+ * Contains no real people. Refuses to run in production.
+ */
+class PlatformDemoSeeder extends Seeder
+{
+    use Concerns\RefusesProduction;
+
+    public function run(): void
+    {
+        $this->refuseInProduction();
+
+        $institution = University::where('code', 'DEMO-UNI')->first();
+        if (! $institution) {
+            return;
+        }
+        // DatabaseSeeder runs WithoutModelEvents, which skips the slug the model normally generates.
+        if (blank($institution->slug)) {
+            $institution->slug = \Illuminate\Support\Str::slug($institution->code ?: $institution->name);
+        }
+        $institution->update(['public_profile_enabled' => true, 'tagline' => $institution->tagline ?: 'A synthetic institution for exploring Ona Campus']);
+        $institution->putSettings([
+            'results_require_approval' => true,
+            'registration_requires_approval' => false,
+            'max_credits_per_term' => 24,
+            'attendance_threshold' => 75,
+            'admissions_open' => true,
+            'student_id_prefix' => 'DEMO',
+            'currency' => 'NGN',
+            'bank_payment_instructions' => "Demo only — no real account.\nPay into: Demo Bank, account name Demo University Fees, account number 0000000000.",
+        ]);
+
+        $code = AcademicCalendar::legacyAcademicYear();
+        $session = AcademicSession::withoutGlobalScopes()->firstOrCreate(['university_id' => $institution->id, 'code' => $code], ['name' => str_replace('-', '/', $code)]);
+        foreach (['First Semester', 'Second Semester'] as $i => $name) {
+            AcademicTerm::withoutGlobalScopes()->firstOrCreate(['academic_session_id' => $session->id, 'sequence' => $i + 1], ['university_id' => $institution->id, 'name' => $name, 'registration_open' => $i === 0]);
+        }
+        app(AcademicCalendar::class)->makeCurrent(AcademicTerm::withoutGlobalScopes()->where('academic_session_id', $session->id)->where('sequence', 1)->first()->load('session'));
+
+        if (! GradingScale::withoutGlobalScopes()->where('university_id', $institution->id)->exists()) {
+            GradingScale::createFromPreset($institution->id, 'five_point');
+        }
+
+        $faculty = Faculty::withoutGlobalScopes()->firstOrCreate(['university_id' => $institution->id, 'name' => 'Faculty of Science and Technology'], ['code' => 'FST']);
+        Department::withoutGlobalScopes()->where('university_id', $institution->id)->whereNull('faculty_id')->update(['faculty_id' => $faculty->id]);
+        foreach (Department::withoutGlobalScopes()->where('university_id', $institution->id)->get() as $department) {
+            Programme::withoutGlobalScopes()->firstOrCreate(
+                ['university_id' => $institution->id, 'code' => strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $department->code ?: $department->name), 0, 6))],
+                ['department_id' => $department->id, 'name' => 'B.Sc. ' . $department->name, 'award' => 'B.Sc.', 'duration_years' => 4, 'admissions_open' => true,
+                    'description' => 'Synthetic programme for demonstration.']
+            );
+        }
+
+        $tuition = FeeCategory::withoutGlobalScopes()->firstOrCreate(['university_id' => $institution->id, 'name' => 'Tuition']);
+        $levy = FeeCategory::withoutGlobalScopes()->firstOrCreate(['university_id' => $institution->id, 'name' => 'Development levy']);
+        FeeStructure::withoutGlobalScopes()->firstOrCreate(['university_id' => $institution->id, 'fee_category_id' => $tuition->id, 'academic_year' => $code, 'level' => null], ['amount' => 150000, 'due_date' => now()->addMonths(2)->toDateString()]);
+        FeeStructure::withoutGlobalScopes()->firstOrCreate(['university_id' => $institution->id, 'fee_category_id' => $levy->id, 'academic_year' => $code, 'level' => '1'], ['amount' => 20000, 'due_date' => now()->addMonths(2)->toDateString()]);
+
+        foreach (['Lecture Theatre 1' => 250, 'Lecture Theatre 2' => 180, 'Computer Lab A' => 60, 'Main Exam Hall' => 400] as $name => $capacity) {
+            Venue::withoutGlobalScopes()->firstOrCreate(['university_id' => $institution->id, 'name' => $name], ['capacity' => $capacity]);
+        }
+        foreach ([['Course registration closes', 'registration', 21], ['Mid-semester break', 'holiday', 45], ['First semester examinations begin', 'examination', 90]] as [$title, $cat, $days]) {
+            CalendarEntry::withoutGlobalScopes()->firstOrCreate(['university_id' => $institution->id, 'title' => $title], ['category' => $cat, 'starts_on' => now()->addDays($days)->toDateString(), 'is_public' => true]);
+        }
+
+        foreach ([Role::REGISTRAR => ['registrar@edusync.com', 'Demo Registrar'], Role::BURSAR => ['bursar@edusync.com', 'Demo Bursar']] as $slug => [$email, $name]) {
+            $role = Role::where('slug', $slug)->first();
+            if ($role) {
+                User::firstOrCreate(['email' => $email], ['role_id' => $role->id, 'university_id' => $institution->id, 'name' => $name, 'password' => 'password', 'is_active' => true, 'email_verified_at' => now()]);
+            }
+        }
+    }
+}
