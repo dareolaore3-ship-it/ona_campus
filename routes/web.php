@@ -396,7 +396,10 @@ Route::middleware(['auth'])->get('/dashboard', function () {
 })->name('dashboard');
 
 Route::middleware(['auth', 'role:community-user'])->get('/community-dashboard', function () {
-    return view('dashboard.community');
+    $discussions = \App\Models\Discussion::active()->visibleTo(auth()->user())->with('user')->latest()->limit(6)->get();
+    $mine = \App\Models\Discussion::where('user_id', auth()->id())->count();
+
+    return view('dashboard.community', compact('discussions', 'mine'));
 })->name('community.dashboard');
 
 /*
