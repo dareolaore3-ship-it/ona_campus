@@ -11,7 +11,8 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Seed the synthetic demonstration institution. Every seeder called here refuses
+     * to run when APP_ENV=production because the demo accounts share a public password.
      */
     public function run(): void
     {
@@ -20,5 +21,11 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             PlatformDemoSeeder::class,
         ]);
+
+        // Day-to-day activity (timetable, registers, results, invoices, notices). Skipped in the
+        // automated test environment, where each test builds exactly the records it asserts on.
+        if (! app()->environment('testing')) {
+            $this->call(DemoCampusSeeder::class);
+        }
     }
 }

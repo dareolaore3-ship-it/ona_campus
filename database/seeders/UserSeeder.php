@@ -32,25 +32,25 @@ class UserSeeder extends Seeder
         $university = University::firstOrCreate(
             ['code' => 'DEMO-UNI'],
             [
-                'name' => 'Demo University (synthetic data)',
-                'description' => 'Synthetic demonstration institution. Contains no real people.',
-                'address' => '123 Education Street',
-                'city' => 'San Francisco',
-                'state' => 'CA',
-                'country' => 'USA',
-                'phone' => '+1 234 567 890',
-                'email' => 'info@demouniversity.edu',
+                'name' => 'Ona Demonstration University',
+                'description' => 'A fictional university used to demonstrate Ona Campus. Every person, address and record in it is synthetic.',
+                'address' => 'Plot 7, Unity Close, Iworoko Road',
+                'city' => 'Ado-Ekiti',
+                'state' => 'Ekiti',
+                'country' => 'Nigeria',
+                'phone' => '+234 800 000 0100',
+                'email' => 'info@ona-demo.example',
                 'status' => 'active',
             ]
         );
 
         // Create departments
         $departments = [
-            ['name' => 'Computer Science', 'code' => 'CS', 'university_id' => $university->id],
-            ['name' => 'Mathematics', 'code' => 'MATH', 'university_id' => $university->id],
+            ['name' => 'Computer Science', 'code' => 'CSC', 'university_id' => $university->id],
+            ['name' => 'Mathematics', 'code' => 'MTH', 'university_id' => $university->id],
             ['name' => 'Physics', 'code' => 'PHY', 'university_id' => $university->id],
-            ['name' => 'Business Administration', 'code' => 'BA', 'university_id' => $university->id],
-            ['name' => 'Engineering', 'code' => 'ENG', 'university_id' => $university->id],
+            ['name' => 'Accounting', 'code' => 'ACC', 'university_id' => $university->id],
+            ['name' => 'Electrical and Electronic Engineering', 'code' => 'EEE', 'university_id' => $university->id],
         ];
 
         foreach ($departments as $dept) {
@@ -65,9 +65,9 @@ class UserSeeder extends Seeder
             [
                 'role_id' => $superAdminRole->id,
                 'university_id' => null,
-                'name' => 'System Administrator',
+                'name' => 'Platform Administrator',
                 'password' => Hash::make('password'),
-                'phone' => '+1 000 000 0001',
+                'phone' => '+234 800 000 0001',
                 'is_active' => true,
             ]
         );
@@ -78,9 +78,9 @@ class UserSeeder extends Seeder
             [
                 'role_id' => $universityAdminRole->id,
                 'university_id' => $university->id,
-                'name' => 'University Administrator',
+                'name' => 'Mrs. Folake Adeyemi-Coker',
                 'password' => Hash::make('password'),
-                'phone' => '+1 000 000 0002',
+                'phone' => '+234 800 000 0002',
                 'is_active' => true,
             ]
         );
@@ -94,9 +94,9 @@ class UserSeeder extends Seeder
             [
                 'role_id' => $lecturerRole->id,
                 'university_id' => $university->id,
-                'name' => 'Dr. Jane Smith',
+                'name' => 'Dr. Kehinde Oladipo',
                 'password' => Hash::make('password'),
-                'phone' => '+1 000 000 0003',
+                'phone' => '+234 800 000 0003',
                 'is_active' => true,
             ]
         );
@@ -108,7 +108,7 @@ class UserSeeder extends Seeder
                 'department_id' => $departmentIds[0],
                 'employee_id' => 'EMP-001',
                 'qualification' => 'Ph.D. in Computer Science',
-                'specialization' => 'Artificial Intelligence',
+                'specialization' => 'Software Engineering',
                 'employment_type' => 'full_time',
                 'joining_date' => now()->subYears(3),
             ]
@@ -120,10 +120,10 @@ class UserSeeder extends Seeder
             [
                 'role_id' => $studentRole->id,
                 'university_id' => $university->id,
-                'name' => 'John Doe',
+                'name' => 'Tobiloba Adewale',
                 'password' => Hash::make('password'),
-                'phone' => '+1 000 000 0004',
-                'date_of_birth' => '2000-05-15',
+                'phone' => '+234 800 000 0004',
+                'date_of_birth' => '2005-05-15',
                 'gender' => 'male',
                 'is_active' => true,
             ]
@@ -149,9 +149,9 @@ class UserSeeder extends Seeder
             [
                 'role_id' => $parentRole->id,
                 'university_id' => $university->id,
-                'name' => 'Robert Doe',
+                'name' => 'Mr. Segun Adewale',
                 'password' => Hash::make('password'),
-                'phone' => '+1 000 000 0005',
+                'phone' => '+234 800 000 0005',
                 'is_active' => true,
             ]
         );
@@ -160,9 +160,9 @@ class UserSeeder extends Seeder
             ['user_id' => $parentUser->id],
             [
                 'parent_id' => 'PAR-2024-001',
-                'occupation' => 'Software Engineer',
+                'occupation' => 'Civil servant',
                 'relationship' => 'father',
-                'emergency_contact' => '+1 000 000 0006',
+                'emergency_contact' => '+234 800 000 0006',
             ]
         );
 
@@ -184,8 +184,9 @@ class UserSeeder extends Seeder
 
     private function createAdditionalStudents(int $universityId, int $roleId, array $departmentIds): void
     {
-        $firstNames = ['Alice', 'Bob', 'Charlie', 'Diana', 'Edward', 'Fiona', 'George', 'Hannah', 'Ian', 'Julia'];
-        $lastNames = ['Anderson', 'Brown', 'Clark', 'Davis', 'Evans', 'Foster', 'Garcia', 'Harris', 'Irwin', 'Johnson'];
+        // Synthetic Nigerian names; any resemblance to real people is coincidental.
+        $firstNames = ['Chiamaka', 'Ifeoluwa', 'Emeka', 'Aisha', 'Oluwaseun', 'Ngozi', 'Ibrahim', 'Temitope', 'Chukwudi', 'Zainab'];
+        $lastNames = ['Okonkwo', 'Bamidele', 'Nwosu', 'Bello', 'Ogunleye', 'Eze', 'Musa', 'Fashola', 'Obi', 'Abubakar'];
 
         for ($i = 0; $i < 10; $i++) {
             $name = $firstNames[$i] . ' ' . $lastNames[$i];
@@ -206,13 +207,13 @@ class UserSeeder extends Seeder
                 ['user_id' => $user->id],
                 [
                     'university_id' => $universityId,
-                    'department_id' => $departmentIds[array_rand($departmentIds)],
+                    'department_id' => $departmentIds[$i % count($departmentIds)],
                     'student_id' => 'STU-2024-' . str_pad((string)($i + 2), 3, '0', STR_PAD_LEFT),
-                    'year' => (string) rand(1, 4),
-                    'semester' => (string) rand(1, 2),
-                    'enrollment_date' => now()->subMonths(rand(1, 18)),
-                    'cgpa' => round(rand(200, 400) / 100, 2),
-                    'total_credits' => rand(15, 90),
+                    'year' => (string) ($i % 2 + 1),
+                    'semester' => '1',
+                    'enrollment_date' => now()->subMonths($i % 2 ? 14 : 2),
+                    'cgpa' => round(2 + fmod($i * 0.37, 2), 2),
+                    'total_credits' => $i % 2 ? 36 : 0,
                 ]
             );
         }
@@ -220,8 +221,9 @@ class UserSeeder extends Seeder
 
     private function createAdditionalLecturers(int $universityId, int $roleId, array $departmentIds): void
     {
-        $names = ['Prof. Michael Chen', 'Dr. Sarah Johnson', 'Prof. David Wilson', 'Dr. Emily Brown', 'Prof. James Lee'];
-        $specializations = ['Machine Learning', 'Data Science', 'Cybersecurity', 'Software Engineering', 'Networks'];
+        // Index i joins department i (Computer Science, Mathematics, Physics, Accounting, EEE).
+        $names = ['Dr. Ikechukwu Nnamdi', 'Prof. Adebayo Ogunjimi', 'Dr. Halima Yusuf', 'Prof. Chinedu Okeke', 'Dr. Funmilayo Ajayi'];
+        $specializations = ['Data Communication', 'Applied Mathematics', 'Condensed Matter Physics', 'Financial Accounting', 'Power Systems'];
 
         foreach ($names as $i => $name) {
             $email = strtolower(str_replace(['Prof. ', 'Dr. ', ' '], ['', '', '.'], $name)) . '@edusync.com';
@@ -246,7 +248,7 @@ class UserSeeder extends Seeder
                     'qualification' => 'Ph.D.',
                     'specialization' => $specializations[$i],
                     'employment_type' => 'full_time',
-                    'joining_date' => now()->subYears(rand(1, 5)),
+                    'joining_date' => now()->subYears($i + 1),
                 ]
             );
         }

@@ -50,7 +50,7 @@ class PlatformDemoSeeder extends Seeder
             'admissions_open' => true,
             'student_id_prefix' => 'DEMO',
             'currency' => 'NGN',
-            'bank_payment_instructions' => "Demo only — no real account.\nPay into: Demo Bank, account name Demo University Fees, account number 0000000000.",
+            'bank_payment_instructions' => "Demonstration only, not a real account.\nPay into: Demo Bank Plc, account name Ona Demonstration University Fees, account number 0000000000.",
         ]);
 
         $code = AcademicCalendar::legacyAcademicYear();
@@ -85,7 +85,7 @@ class PlatformDemoSeeder extends Seeder
             CalendarEntry::withoutGlobalScopes()->firstOrCreate(['university_id' => $institution->id, 'title' => $title], ['category' => $cat, 'starts_on' => now()->addDays($days)->toDateString(), 'is_public' => true]);
         }
 
-        foreach ([Role::REGISTRAR => ['registrar@edusync.com', 'Demo Registrar'], Role::BURSAR => ['bursar@edusync.com', 'Demo Bursar']] as $slug => [$email, $name]) {
+        foreach ([Role::REGISTRAR => ['registrar@edusync.com', 'Mr. Babatunde Alao'], Role::BURSAR => ['bursar@edusync.com', 'Mrs. Amaka Chukwuemeka']] as $slug => [$email, $name]) {
             $role = Role::where('slug', $slug)->first();
             if ($role) {
                 User::firstOrCreate(['email' => $email], ['role_id' => $role->id, 'university_id' => $institution->id, 'name' => $name, 'password' => 'password', 'is_active' => true, 'email_verified_at' => now()]);
