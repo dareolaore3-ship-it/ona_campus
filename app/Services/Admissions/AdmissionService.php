@@ -70,6 +70,26 @@ class AdmissionService
             $application->statusChanges()->create(['from_status' => $from, 'to_status' => $to, 'changed_by' => $by->id, 'note' => $note]);
         });
         ActivityLog::log('admissions.status_changed', "Application {$application->reference}: {$from} → {$to}", ['entity_type' => AdmissionApplication::class, 'entity_id' => $application->id, 'severity' => 'warning']);
+
+        $this->emailApplicant($application, $to);
+    }
+
+    /**
+     * Email the applicant about a decision or review stage. Uses the app's mail
+     * transport (log/SMTP); enrolment sends its own set-password email instead.
+     */
+    private function emailApplicant(AdmissionApplication $application, string $status): void
+    {
+        if (! in_array($status, ['under_review', 'admitted', 'rejected', 'withdrawn'], true) || blank($application->email)) {
+            return;
+        }
+        try {
+            $institution = University::findOrFail($application->university_id);
+            Mail::to($application->email)->send(new \App\Mail\ApplicationStatusChangedMail($application->loadMissing('programme'), $institution, $status));
+        } catch (\Throwable $e) {
+            // A mail outage must never undo or block the registry's decision.
+            report($e);
+        }
     }
 
     /** Create the student account for an admitted applicant. */

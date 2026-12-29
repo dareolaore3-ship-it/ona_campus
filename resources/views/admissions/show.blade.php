@@ -35,7 +35,7 @@
         <form method="POST" action="{{ route('registry.admissions.status', $application) }}" class="card card-body space-y-3">@csrf
             <h2 class="card-title">Decision</h2>
             <div><label class="form-label" for="to">Move to</label><select id="to" name="status" class="form-input">@foreach(\App\Models\AdmissionApplication::TRANSITIONS[$application->status] ?? [] as $to)@if($to !== 'enrolled')<option value="{{ $to }}">{{ $statuses[$to] }}</option>@endif @endforeach</select></div>
-            <div><label class="form-label" for="note">Note to file</label><textarea id="note" name="note" rows="3" class="form-input"></textarea></div>
+            <div><label class="form-label" for="note">Note to file</label><textarea id="note" name="note" rows="3" class="form-input" aria-describedby="note-help"></textarea><p id="note-help" class="form-help">Internal only. The applicant is emailed the new status at {{ $application->email }}, without this note.</p></div>
             <button class="btn-primary w-full">Save decision</button>
         </form>
         @endif

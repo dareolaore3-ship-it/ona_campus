@@ -98,6 +98,43 @@ class AdmissionsTest extends TestCase
         $this->get(route('admissions.letter', ['application' => $app->id]))->assertForbidden();
     }
 
+    public function test_applicant_is_emailed_on_each_decision_without_internal_notes(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        NotificationFacade::fake();
+        Storage::fake('local');
+        $a = $this->openInstitution();
+        $this->post(route('institutions.apply.store', $a['institution']->slug), $this->application($a));
+        $app = AdmissionApplication::withoutGlobalScopes()->firstOrFail();
+        $registrar = $this->makeUser(Role::REGISTRAR, $a['institution']);
+
+        $this->actingAs($registrar)->post(route('registry.admissions.status', $app), ['status' => 'under_review', 'note' => 'Internal: check WAEC'])->assertSessionHas('success');
+        $this->post(route('registry.admissions.status', $app), ['status' => 'admitted'])->assertSessionHas('success');
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\ApplicationStatusChangedMail::class, 2);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\ApplicationStatusChangedMail::class, function ($mail) use ($app) {
+            $html = $mail->render();
+
+            return $mail->hasTo('applicant@example.test') && $mail->status === 'admitted'
+                && str_contains($html, $app->reference) && str_contains($html, 'offered you admission')
+                && ! str_contains($html, 'Internal: check WAEC');
+        });
+    }
+
+    public function test_a_mail_failure_does_not_block_the_decision(): void
+    {
+        NotificationFacade::fake();
+        Storage::fake('local');
+        $a = $this->openInstitution();
+        $this->post(route('institutions.apply.store', $a['institution']->slug), $this->application($a));
+        $app = AdmissionApplication::withoutGlobalScopes()->firstOrFail();
+        \Illuminate\Support\Facades\Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP down'));
+
+        $this->actingAs($this->makeUser(Role::REGISTRAR, $a['institution']))
+            ->post(route('registry.admissions.status', $app), ['status' => 'rejected'])->assertSessionHas('success');
+        $this->assertSame('rejected', $app->fresh()->status);
+    }
+
     public function test_application_documents_are_private_to_the_institutions_registry(): void
     {
         Storage::fake('local');
