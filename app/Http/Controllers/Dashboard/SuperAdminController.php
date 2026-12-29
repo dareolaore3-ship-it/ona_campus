@@ -193,7 +193,7 @@ class SuperAdminController extends Controller
 
     public function users(Request $request)
     {
-        $query = User::with('role')->latest();
+        $query = User::with(['role', 'university'])->latest();
 
         if ($request->filled('search')) {
             $search = $request->search;

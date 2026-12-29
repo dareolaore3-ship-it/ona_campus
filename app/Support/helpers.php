@@ -83,3 +83,14 @@ if (! function_exists('money')) {
         return ($symbols[$currency] ?? $currency . ' ') . number_format($amount, $decimals);
     }
 }
+
+if (! function_exists('money_exact')) {
+    /** Statement money with two decimals in the institution's currency: ₦125,500.00, GH₵ 12.50, USD 3.00. */
+    function money_exact(float|int|string|null $amount, ?string $currency = null): string
+    {
+        $currency = strtoupper($currency ?: (current_institution()?->setting('currency') ?? 'NGN'));
+        $symbols = ['NGN' => '₦', 'GHS' => 'GH₵', 'KES' => 'KSh ', 'USD' => '$', 'GBP' => '£', 'EUR' => '€'];
+
+        return ($symbols[$currency] ?? $currency . ' ') . number_format((float) $amount, 2);
+    }
+}
