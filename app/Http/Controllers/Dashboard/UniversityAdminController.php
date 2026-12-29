@@ -132,10 +132,11 @@ class UniversityAdminController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->whereHas('user', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
-            });
+            $query->where(fn ($outer) => $outer->where('student_id', 'like', "%{$search}%")
+                ->orWhereHas('user', function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                      ->orWhere('email', 'like', "%{$search}%");
+                }));
         }
 
         if ($request->filled('department')) {
@@ -313,7 +314,7 @@ class UniversityAdminController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'code' => ['required', 'string', 'max:50', Rule::unique('courses', 'code')->where(fn ($query) => $query->where('university_id', $this->getUniversityId()))],
+            'code' => ['required', 'string', 'max:50', Rule::unique('departments', 'code')->where(fn ($query) => $query->where('university_id', $this->getUniversityId()))],
             'description' => 'nullable|string',
             'head_name' => 'nullable|string|max:255',
         ]);
