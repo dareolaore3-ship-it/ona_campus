@@ -3,7 +3,7 @@
 @php $filtered = collect(request()->only(['student_id', 'academic_year', 'status', 'type']))->filter()->isNotEmpty(); @endphp
 @section('content')
 <div class="space-y-6">
-    <x-page-header eyebrow="Finance" title="Recorded payments" subtitle="Fee obligations and payments recorded against students, including those taken through bank transfer, POS or teller.">
+    <x-page-header eyebrow="Finance" title="Recorded payments" subtitle="Every fee on the invoice ledger, including payments taken through bank transfer, POS or teller. Totals match the finance overview.">
         <a href="{{ route('universityadmin.payments.create') }}" class="btn-primary"><x-icon name="plus" class="h-4 w-4" /> Record a payment</a>
         <a href="{{ route('finance.index') }}" class="btn-secondary">Invoices &amp; verification</a>
     </x-page-header>
@@ -31,16 +31,16 @@
                 <caption class="sr-only">Recorded payments</caption>
                 <thead><tr><th scope="col">Student</th><th scope="col">Fee</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Balance</th><th scope="col">Status</th><th scope="col">Reference</th><th scope="col">Date</th></tr></thead>
                 <tbody>
-                    @foreach($payments as $payment)
+                    @foreach($payments as $invoice)
                         <tr>
-                            <td><span class="font-medium text-ink">{{ $payment->student?->user?->name }}</span><span class="block font-mono text-xs text-ink-muted">{{ $payment->student?->student_id }}</span></td>
-                            <td><span class="capitalize">{{ $payment->type }}</span><span class="block whitespace-nowrap text-xs text-ink-muted">{{ $payment->academic_year ?? 'No session' }}</span></td>
-                            <td class="num">{{ money($payment->amount) }}</td>
-                            <td class="num">{{ money($payment->paid_amount) }}</td>
-                            <td class="num font-medium text-ink">{{ money($payment->balance) }}</td>
-                            <td><span class="badge-{{ $payment->getStatusColor() }}">{{ $payment->getStatusLabel() }}</span></td>
-                            <td class="whitespace-nowrap font-mono text-xs">{{ $payment->reference_number ?? $payment->transaction_id }}</td>
-                            <td class="whitespace-nowrap">{{ $payment->paid_date?->format('j M Y') ?? $payment->created_at?->format('j M Y') }}</td>
+                            <td><span class="font-medium text-ink">{{ $invoice->student?->user?->name }}</span><span class="block font-mono text-xs text-ink-muted">{{ $invoice->student?->student_id }}</span></td>
+                            <td><span>{{ $invoice->label() }}</span><span class="block whitespace-nowrap text-xs text-ink-muted">{{ $invoice->academic_year ?? 'No session' }}</span></td>
+                            <td class="num">{{ money($invoice->total) }}</td>
+                            <td class="num">{{ money($invoice->amount_paid) }}</td>
+                            <td class="num font-medium text-ink">{{ money($invoice->balance()) }}</td>
+                            <td><span class="badge-{{ $invoice->statusTone() }}">{{ $invoice->statusLabel() }}</span></td>
+                            <td class="whitespace-nowrap font-mono text-xs"><a href="{{ route('finance.invoices.show', $invoice) }}" class="link">{{ $invoice->referenceLabel() }}</a></td>
+                            <td class="whitespace-nowrap">{{ ($invoice->lastPaidOn() ?? $invoice->created_at)?->format('j M Y') }}</td>
                         </tr>
                     @endforeach
                 </tbody>

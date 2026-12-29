@@ -7,7 +7,6 @@ use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Attendance;
 use App\Models\Result;
-use App\Models\Payment;
 use App\Models\Notification;
 use App\Models\Announcement;
 use App\Models\Discussion;
@@ -380,7 +379,8 @@ class StudentController extends Controller
     public function payments()
     {
         $student = $this->getStudent();
-        $payments = Payment::where('student_id', $student->id)
+        $payments = app(\App\Services\Finance\FeeLedger::class)->invoicesFor([$student->id])
+            ->with(['items', 'payments'])
             ->latest()
             ->paginate(15);
 

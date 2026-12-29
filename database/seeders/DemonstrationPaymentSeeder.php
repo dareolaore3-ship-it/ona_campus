@@ -5,10 +5,10 @@ namespace Database\Seeders;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\ParentChildLink;
-use App\Models\Payment;
+use App\Models\Invoice;
+use App\Services\Finance\FeeLedger;
 use App\Models\Student;
 use App\Models\User;
-use App\Services\PaymentCalculationService;
 use Illuminate\Database\Seeder;
 
 class DemonstrationPaymentSeeder extends Seeder
@@ -67,42 +67,31 @@ class DemonstrationPaymentSeeder extends Seeder
             ['reference_number' => 'DEMO-PAY-004', 'student_id' => 'STU-2024-001', 'type' => 'library', 'amount' => 350, 'paid_amount' => 200, 'due_date' => now()->addDays(15), 'paid_date' => now()->subDay(), 'payment_method' => 'Cashier'],
         ];
 
-        $calculator = app(PaymentCalculationService::class);
+        // Recorded on the single fee ledger (invoices). Idempotent: a reference already on the ledger is skipped.
+        $ledger = app(FeeLedger::class);
         foreach ($records as $record) {
             $student = $students->get($record['student_id']);
-            $calculation = $calculator->calculate($record['amount'], $record['paid_amount'], $record['due_date']);
-
-            $existingPayment = Payment::where('transaction_id', $record['reference_number'])->first();
-            if ($existingPayment) {
-                if ((int) $existingPayment->student_id !== (int) $student->id) {
-                    throw new \RuntimeException("Synthetic payment transaction conflict: {$record['reference_number']}.");
+            $existing = Invoice::withoutGlobalScope('institution')->where('number', $record['reference_number'])->first();
+            if ($existing) {
+                if ((int) $existing->student_id !== (int) $student->id) {
+                    throw new \RuntimeException("Synthetic payment reference conflict: {$record['reference_number']}.");
                 }
                 continue;
             }
-
-            if (Payment::where('reference_number', $record['reference_number'])->exists()) {
-                throw new \RuntimeException("Synthetic payment reference conflict: {$record['reference_number']}.");
-            }
-
-            if (!$existingPayment) {
-                Payment::create([
-                    'student_id' => $student->id,
-                    'parent_id' => $linkedStudentIds->contains($student->id) ? $parent->id : null,
-                    'transaction_id' => $record['reference_number'],
-                    'reference_number' => $record['reference_number'],
-                    'type' => $record['type'],
-                    'amount' => $record['amount'],
-                    'paid_amount' => $record['paid_amount'],
-                    'balance' => $calculation['balance'],
-                    'status' => $calculation['status'],
-                    'semester' => $student->semester,
-                    'academic_year' => $academicYear,
-                    'due_date' => $record['due_date'],
-                    'paid_date' => $record['paid_date'],
-                    'payment_method' => $record['payment_method'],
-                    'description' => 'Demonstration fee record',
-                ]);
-            }
+            $admin = User::where('university_id', $student->university_id)->whereHas('role', fn ($q) => $q->where('slug', 'university-admin'))->first()
+                ?? User::where('email', 'university@edusync.com')->first() ?? $student->user;
+            $ledger->recordManual($student, [
+                'reference_number' => $record['reference_number'],
+                'type' => $record['type'],
+                'amount' => $record['amount'],
+                'paid_amount' => $record['paid_amount'],
+                'semester' => $student->semester,
+                'academic_year' => $academicYear,
+                'due_date' => $record['due_date']->toDateString(),
+                'paid_date' => $record['paid_date']?->toDateString(),
+                'payment_method' => $record['payment_method'],
+                'description' => 'Demonstration fee record',
+            ], $admin);
         }
     }
 }

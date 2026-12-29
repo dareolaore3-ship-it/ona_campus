@@ -38,7 +38,7 @@
             <div class="field-grid lg:grid-cols-3">
                 <div><label class="form-label" for="paid_date">Date received</label><input id="paid_date" name="paid_date" type="date" value="{{ old('paid_date', now()->toDateString()) }}" class="form-input"></div>
                 <div><label class="form-label" for="payment_method">Method</label><input id="payment_method" name="payment_method" value="{{ old('payment_method') }}" class="form-input" list="pay-methods" placeholder="Bank transfer"><datalist id="pay-methods"><option value="Bank transfer"><option value="POS"><option value="Bank teller"><option value="Cash office"></datalist></div>
-                <div><label class="form-label" for="reference_number">Reference <span class="font-normal text-ink-muted">(optional)</span></label><input id="reference_number" name="reference_number" value="{{ old('reference_number') }}" class="form-input font-mono">@error('reference_number')<p class="form-error">{{ $message }}</p>@enderror</div>
+                <div><label class="form-label" for="reference_number">Reference <span class="font-normal text-ink-muted">(optional)</span></label><input id="reference_number" name="reference_number" value="{{ old('reference_number') }}" maxlength="40" class="form-input font-mono">@error('reference_number')<p class="form-error">{{ $message }}</p>@enderror</div>
             </div>
             <p class="form-help mt-3">Leave the reference blank and one is generated, for example PAY-{{ now()->year }}-000123.</p>
         </fieldset>

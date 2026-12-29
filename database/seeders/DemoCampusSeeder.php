@@ -15,7 +15,6 @@ use App\Models\GradingScale;
 use App\Models\Lecturer;
 use App\Models\ParentChildLink;
 use App\Models\ParentModel;
-use App\Models\Payment;
 use App\Models\Programme;
 use App\Models\Result;
 use App\Models\Role;
@@ -319,13 +318,17 @@ class DemoCampusSeeder extends Seeder
             }
         }
 
-        // A few payments recorded the older way (bursary ledger), shown on the Recorded payments page.
+        // A few fees taken at the bursary counter (teller), recorded straight onto the invoice ledger.
+        $ledger = app(\App\Services\Finance\FeeLedger::class);
         foreach ($students->where('year', '2')->take(3)->values() as $i => $student) {
-            Payment::updateOrCreate(['transaction_id' => sprintf('REC-DEMO-%03d', $i + 1)], [
-                'student_id' => $student->id, 'reference_number' => sprintf('PAY-DEMO-%06d', $i + 1), 'type' => 'hostel',
-                'amount' => 45000, 'paid_amount' => $i === 2 ? 20000 : 45000, 'balance' => $i === 2 ? 25000 : 0, 'status' => $i === 2 ? 'partial' : 'paid',
+            $reference = sprintf('PAY-DEMO-%06d', $i + 1);
+            if ($ledger->referenceTaken($student->university_id, $reference)) {
+                continue;
+            }
+            $ledger->recordManual($student, [
+                'reference_number' => $reference, 'type' => 'hostel', 'amount' => 45000, 'paid_amount' => $i === 2 ? 20000 : 45000,
                 'semester' => '1', 'academic_year' => $year, 'paid_date' => now()->subDays(20)->toDateString(), 'payment_method' => 'Bank teller', 'description' => 'Hostel accommodation (synthetic)',
-            ]);
+            ], $bursar ?? $admin);
         }
     }
 

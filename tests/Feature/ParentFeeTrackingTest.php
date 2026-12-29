@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ParentChildLink;
 use App\Models\ParentModel;
-use App\Models\Payment;
+use App\Models\Invoice;
 use App\Models\Student;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -32,8 +32,8 @@ class ParentFeeTrackingTest extends TestCase
     public function test_parent_can_view_all_children_and_filter_one_child(): void
     {
         [$parent, $children] = $this->setupParent();
-        Payment::create(['student_id' => $children['STU-2024-001']->id, 'transaction_id' => 'PFT-001', 'reference_number' => 'PFT-001', 'type' => 'tuition', 'amount' => 1000, 'paid_amount' => 1000, 'balance' => 0, 'status' => 'paid']);
-        Payment::create(['student_id' => $children['STU-2024-002']->id, 'transaction_id' => 'PFT-002', 'reference_number' => 'PFT-002', 'type' => 'tuition', 'amount' => 2000, 'paid_amount' => 500, 'balance' => 1500, 'status' => 'partial']);
+        $this->recordFee(['student_id' => $children['STU-2024-001']->id, 'transaction_id' => 'PFT-001', 'reference_number' => 'PFT-001', 'type' => 'tuition', 'amount' => 1000, 'paid_amount' => 1000, 'balance' => 0, 'status' => 'paid']);
+        $this->recordFee(['student_id' => $children['STU-2024-002']->id, 'transaction_id' => 'PFT-002', 'reference_number' => 'PFT-002', 'type' => 'tuition', 'amount' => 2000, 'paid_amount' => 500, 'balance' => 1500, 'status' => 'partial']);
 
         $this->actingAs($parent->user)->get(route('parent.fee-tracking'))
             ->assertOk()->assertSee('PFT-001')->assertSee('PFT-002')->assertSee('STU-2024-001')->assertSee('STU-2024-002');
@@ -45,7 +45,7 @@ class ParentFeeTrackingTest extends TestCase
     {
         [$parent, $children] = $this->setupParent();
         for ($index = 1; $index <= 25; $index++) {
-            Payment::create(['student_id' => $children['STU-2024-001']->id, 'transaction_id' => 'PFT-PAGE-' . $index, 'reference_number' => 'PFT-PAGE-' . $index, 'type' => 'tuition', 'amount' => 100, 'paid_amount' => 50, 'balance' => 50, 'status' => 'partial']);
+            $this->recordFee(['student_id' => $children['STU-2024-001']->id, 'transaction_id' => 'PFT-PAGE-' . $index, 'reference_number' => 'PFT-PAGE-' . $index, 'type' => 'tuition', 'amount' => 100, 'paid_amount' => 50, 'balance' => 50, 'status' => 'partial']);
         }
 
         $response = $this->actingAs($parent->user)->get(route('parent.fee-tracking'));

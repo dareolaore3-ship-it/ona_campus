@@ -22,9 +22,10 @@ class TargetedDemoSeederTest extends TestCase
             'lecturers' => \DB::table('lecturers')->count(),
             'courses' => \DB::table('courses')->count(),
             'enrollments' => \DB::table('enrollments')->count(),
-            'payments' => \DB::table('payments')->count(),
+            'invoices' => \DB::table('invoices')->count(),
+            'fee_payments' => \DB::table('fee_payments')->count(),
         ];
-        $paymentBeforeRepeat = \DB::table('payments')->where('transaction_id', 'DEMO-PAY-001')->first();
+        $paymentBeforeRepeat = \DB::table('invoices')->where('number', 'DEMO-PAY-001')->first();
 
         $this->seed(\Database\Seeders\TargetedDemoSeeder::class);
         $this->assertSame($firstCounts, [
@@ -33,9 +34,10 @@ class TargetedDemoSeederTest extends TestCase
             'lecturers' => \DB::table('lecturers')->count(),
             'courses' => \DB::table('courses')->count(),
             'enrollments' => \DB::table('enrollments')->count(),
-            'payments' => \DB::table('payments')->count(),
+            'invoices' => \DB::table('invoices')->count(),
+            'fee_payments' => \DB::table('fee_payments')->count(),
         ]);
-        $paymentAfterRepeat = \DB::table('payments')->where('transaction_id', 'DEMO-PAY-001')->first();
+        $paymentAfterRepeat = \DB::table('invoices')->where('number', 'DEMO-PAY-001')->first();
         $this->assertSame((array) $paymentBeforeRepeat, (array) $paymentAfterRepeat);
 
         $university = \DB::table('universities')->where('code', 'DEMO-INST')->firstOrFail();
@@ -55,7 +57,7 @@ class TargetedDemoSeederTest extends TestCase
         $this->assertSame(3, \DB::table('timetables')->whereIn('course_id', $demoCourses->pluck('id'))->count());
         $this->assertSame(3, \DB::table('attendance')->where('student_id', \DB::table('students')->where('student_id', 'STU-2024-001')->value('id'))->count());
         $this->assertSame(1, \DB::table('courses')->where('code', 'DEMO-REG-104')->count());
-        $this->assertDatabaseHas('payments', ['transaction_id' => 'DEMO-PAY-001']);
+        $this->assertDatabaseHas('invoices', ['number' => 'DEMO-PAY-001', 'source' => 'manual']);
     }
 
     public function test_existing_user_credentials_are_preserved(): void

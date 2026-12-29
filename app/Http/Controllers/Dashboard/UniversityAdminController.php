@@ -10,7 +10,8 @@ use App\Models\Lecturer;
 use App\Models\ParentModel;
 use App\Models\ParentChildLink;
 use App\Models\Attendance;
-use App\Models\Payment;
+use App\Models\Invoice;
+use App\Services\Finance\FeeLedger;
 use App\Models\Announcement;
 use App\Models\Notification;
 use App\Models\User;
@@ -44,12 +45,8 @@ class UniversityAdminController extends Controller
             'today_attendance' => Attendance::whereHas('student', function ($q) use ($universityId) {
                 $q->where('university_id', $universityId);
             })->today()->count(),
-            'pending_payments' => Payment::whereHas('student', function ($q) use ($universityId) {
-                $q->where('university_id', $universityId);
-            })->where('status', 'pending')->count(),
-            'overdue_payments' => Payment::whereHas('student', function ($q) use ($universityId) {
-                $q->where('university_id', $universityId);
-            })->where('status', 'overdue')->count(),
+            'pending_payments' => Invoice::withoutGlobalScope('institution')->where('university_id', $universityId)->whereNull('cancelled_at')->where('status', 'unpaid')->count(),
+            'overdue_payments' => Invoice::withoutGlobalScope('institution')->where('university_id', $universityId)->whereNull('cancelled_at')->whereIn('status', ['unpaid', 'partial'])->whereNotNull('due_date')->where('due_date', '<', now()->toDateString())->count(),
         ];
 
         $recentStudents = Student::with('user')
@@ -442,34 +439,16 @@ class UniversityAdminController extends Controller
         return view('admin.attendance.index', compact('attendance', 'courses', 'stats'));
     }
 
-    public function paymentOverview(Request $request)
+    public function paymentOverview(Request $request, FeeLedger $ledger)
     {
         $universityId = $this->getUniversityId();
-        $query = Payment::with(['student.user'])
-            ->whereHas('student', function ($q) use ($universityId) {
-                $q->where('university_id', $universityId);
-            });
+        // Single fee ledger: every invoice, including fees recorded here and those imported from the old ledger.
+        $query = Invoice::withoutGlobalScope('institution')->with(['student.user', 'items', 'payments'])
+            ->where('university_id', $universityId)->whereNull('cancelled_at');
+        $ledger->filter($query, $request->only(['status', 'type', 'student_id', 'academic_year']));
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
-        }
-        if ($request->filled('student_id')) $query->where('student_id', $request->student_id);
-        if ($request->filled('academic_year')) $query->where('academic_year', $request->academic_year);
-
-        $payments = $query->latest()->paginate(20)->withQueryString();
-
-        $allPayments = (clone $query)->get();
-        $calculation = app(\App\Services\PaymentCalculationService::class)->summarize($allPayments);
-        $summary = [
-            'total_due' => $calculation['total_due'],
-            'total_paid' => $calculation['total_paid'],
-            'total_pending' => $allPayments->filter(fn ($payment) => $payment->calculation()['status'] === 'pending')->sum(fn ($payment) => $payment->calculation()['balance']),
-            'total_overdue' => $allPayments->filter(fn ($payment) => $payment->isOverdue())->sum(fn ($payment) => $payment->calculation()['balance']),
-        ];
+        $payments = (clone $query)->latest()->paginate(20)->withQueryString();
+        $summary = $ledger->summarize((clone $query)->get());
 
         $students = Student::with('user')->where('university_id', $universityId)->whereHas('user', fn ($q) => $q->where('is_active', true))->orderBy('student_id')->get();
         return view('admin.payments.index', compact('payments', 'summary', 'students'));
@@ -482,7 +461,7 @@ class UniversityAdminController extends Controller
         return view('admin.payments.create', compact('students'));
     }
 
-    public function storePayment(Request $request)
+    public function storePayment(Request $request, FeeLedger $ledger)
     {
         $validated = $request->validate([
             'student_id' => 'required|exists:students,id',
@@ -491,7 +470,7 @@ class UniversityAdminController extends Controller
             'type' => 'required|in:tuition,hostel,library,exam,miscellaneous,scholarship,refund',
             'amount' => 'required|numeric|min:0.01',
             'paid_amount' => 'required|numeric|min:0',
-            'reference_number' => 'nullable|string|max:100|unique:payments,reference_number',
+            'reference_number' => 'nullable|string|max:40',
             'paid_date' => 'nullable|date',
             'payment_method' => 'nullable|string|max:100',
             'due_date' => 'nullable|date',
@@ -515,34 +494,10 @@ class UniversityAdminController extends Controller
         if ((float) $validated['paid_amount'] > (float) $validated['amount']) {
             return back()->withErrors(['paid_amount' => 'Amount paid cannot exceed the fee amount.'])->withInput();
         }
-        $amount = (float) $validated['amount'];
-        $paid = (float) $validated['paid_amount'];
-        $calculation = app(\App\Services\PaymentCalculationService::class)->calculate($amount, $paid, $validated['due_date'] ?? null);
-        $reference = $validated['reference_number'] ?? $this->nextPaymentReference();
 
-        Payment::create([
-            'student_id' => $student->id, 'transaction_id' => $this->nextTransactionId(),
-            'reference_number' => $reference, 'type' => $validated['type'], 'amount' => $amount,
-            'paid_amount' => $paid, 'balance' => $calculation['balance'], 'status' => $calculation['status'],
-            'semester' => $validated['semester'], 'academic_year' => $validated['academic_year'],
-            'paid_date' => $validated['paid_date'] ?? ($paid > 0 ? now()->toDateString() : null),
-            'due_date' => $validated['due_date'] ?? null, 'payment_method' => $validated['payment_method'] ?? null,
-            'description' => $validated['description'] ?? 'Recorded Payment',
-        ]);
+        $ledger->recordManual($student, $validated, auth()->user());
+
         return $this->success('Recorded payment saved successfully.', 'universityadmin.payments');
-    }
-
-    private function nextPaymentReference(): string
-    {
-        $year = now()->year; $number = Payment::where('reference_number', 'like', "PAY-{$year}-%")->count() + 1;
-        do { $reference = sprintf('PAY-%d-%06d', $year, $number++); } while (Payment::where('reference_number', $reference)->exists());
-        return $reference;
-    }
-
-    private function nextTransactionId(): string
-    {
-        do { $transaction = 'REC-' . strtoupper(substr((string) Str::uuid(), 0, 12)); } while (Payment::where('transaction_id', $transaction)->exists());
-        return $transaction;
     }
 
     public function announcements(Request $request)

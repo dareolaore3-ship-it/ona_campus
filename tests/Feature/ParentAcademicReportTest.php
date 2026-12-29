@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ParentChildLink;
 use App\Models\ParentModel;
-use App\Models\Payment;
+use App\Models\Invoice;
 use App\Models\Result;
 use App\Models\Student;
 use App\Models\User;
@@ -40,7 +40,7 @@ class ParentAcademicReportTest extends TestCase
             Enrollment::create(['student_id' => $student->id, 'course_id' => $course->id, 'semester' => '1', 'academic_year' => $year, 'status' => 'enrolled', 'enrollment_date' => now()]);
             Result::create(['student_id' => $student->id, 'course_id' => $course->id, 'semester' => '1', 'academic_year' => $year, 'total_score' => 80, 'grade' => 'A', 'credit_hours' => 3, 'grade_points' => 4, 'status' => 'published', 'published_at' => now()]);
         }
-        Payment::create(['student_id' => $student->id, 'parent_id' => $parent->id, 'transaction_id' => 'REPORT-TEST-PAYMENT', 'type' => 'tuition', 'amount' => 150, 'paid_amount' => 0, 'balance' => 150, 'status' => 'pending', 'academic_year' => $year, 'semester' => '1']);
+        $this->recordFee(['student_id' => $student->id, 'parent_id' => $parent->id, 'transaction_id' => 'REPORT-TEST-PAYMENT', 'type' => 'tuition', 'amount' => 150, 'paid_amount' => 0, 'balance' => 150, 'status' => 'pending', 'academic_year' => $year, 'semester' => '1']);
         return [$parent->fresh(), $student->fresh(), now()->year . '-' . (now()->year + 1)];
     }
 
@@ -58,7 +58,7 @@ class ParentAcademicReportTest extends TestCase
         $this->assertSame('Registered', $report['summary']['registration_status']);
         $this->assertSame('Outstanding', $report['summary']['payment_status']);
 
-        Payment::create(['student_id' => $student->id, 'parent_id' => $parent->id, 'transaction_id' => 'OTHER-PERIOD', 'type' => 'tuition', 'amount' => 999, 'paid_amount' => 0, 'balance' => 999, 'status' => 'pending', 'academic_year' => '1900-1901', 'semester' => '2']);
+        $this->recordFee(['student_id' => $student->id, 'parent_id' => $parent->id, 'transaction_id' => 'OTHER-PERIOD', 'type' => 'tuition', 'amount' => 999, 'paid_amount' => 0, 'balance' => 999, 'status' => 'pending', 'academic_year' => '1900-1901', 'semester' => '2']);
         $report = app(ParentAcademicReportService::class)->buildReport($parent, $student, $year, '1');
         $this->assertSame(150.0, $report['payment']['outstanding_balance']);
     }
@@ -123,7 +123,7 @@ class ParentAcademicReportTest extends TestCase
     public function test_no_payment_records_are_not_reported_as_cleared_and_registration_status_is_honest(): void
     {
         [$parent, $student, $year] = $this->context();
-        Payment::where('student_id', $student->id)->delete();
+        Invoice::where('student_id', $student->id)->each(fn ($i) => $i->delete());
         \App\Models\Enrollment::where('student_id', $student->id)->update(['status' => 'dropped']);
         $report = app(ParentAcademicReportService::class)->buildReport($parent, $student, $year, '1');
         $this->assertSame('No payment record', $report['payment']['status']);

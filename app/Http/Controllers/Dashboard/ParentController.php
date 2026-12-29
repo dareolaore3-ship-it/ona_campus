@@ -114,7 +114,7 @@ class ParentController extends Controller
                 'attendance' => $summary['percentage'] ?? ($hasLegacyAttendance ? round((float) ($legacy['attendance_rate'] ?? 0), 1) : null),
                 'courses' => (int) ($legacy['current_enrollments'] ?? 0),
                 'has_invoices' => $invoices->isNotEmpty(),
-                'balance' => $invoices->isNotEmpty() ? $invoices->sum(fn ($i) => $i->balance()) : (float) $child->payments()->sum('balance'),
+                'balance' => $invoices->sum(fn ($i) => $i->balance()),
                 'recent_results' => $child->getRecentResults(4),
             ]];
         });
@@ -305,13 +305,15 @@ class ParentController extends Controller
             }
         }
 
-        $paymentQuery = \App\Models\Payment::whereIn('student_id', $selectedChild ? [$selectedChild->id] : $children->pluck('id'));
-        $payments = (clone $paymentQuery)
-            ->with(['student.user'])
+        // Single fee ledger: invoices (including fees imported from the old recorded-payments ledger).
+        $ledger = app(\App\Services\Finance\FeeLedger::class);
+        $invoiceQuery = $ledger->invoicesFor($selectedChild ? [$selectedChild->id] : $children->pluck('id'))->withoutGlobalScope('institution');
+        $payments = (clone $invoiceQuery)
+            ->with(['student.user', 'items', 'payments'])
             ->latest()
             ->paginate(20);
 
-        $summary = app(\App\Services\PaymentCalculationService::class)->summarize($paymentQuery->get());
+        $summary = $ledger->summarize($invoiceQuery->get());
 
         return view('parent.fee-tracking', compact('payments', 'summary', 'children', 'selectedChild'));
     }

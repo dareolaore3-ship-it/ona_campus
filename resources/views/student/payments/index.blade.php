@@ -2,7 +2,7 @@
 @section('title', 'Payment history · ' . institution_name())
 @section('content')
 <div class="space-y-6">
-    <x-page-header eyebrow="Money" title="Payment history" subtitle="Fee obligations and payments the bursary has recorded for you. Nothing is charged on this page.">
+    <x-page-header eyebrow="Money" title="Payment history" subtitle="Every fee invoiced to you and what the bursary has verified against it. Nothing is charged on this page.">
         <a href="{{ route('student.fees') }}" class="btn-primary"><x-icon name="receipt" class="h-4 w-4" /> Invoices &amp; pay</a>
     </x-page-header>
 
@@ -21,15 +21,15 @@
                 <caption class="sr-only">Recorded fees and payments</caption>
                 <thead><tr><th scope="col">Fee</th><th scope="col">Reference</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Balance</th><th scope="col">Status</th><th scope="col">Paid on</th></tr></thead>
                 <tbody>
-                    @foreach($payments as $payment)
+                    @foreach($payments as $invoice)
                         <tr>
-                            <td><span class="font-medium capitalize text-ink">{{ $payment->type }}</span><span class="block text-xs text-ink-muted">{{ $payment->academic_year ?? 'No session' }}@if($payment->semester) · Semester {{ $payment->semester }}@endif</span></td>
-                            <td class="whitespace-nowrap font-mono text-xs">{{ $payment->reference_number ?? $payment->transaction_id }}</td>
-                            <td class="num">{{ money_exact($payment->amount) }}</td>
-                            <td class="num">{{ money_exact($payment->paid_amount) }}</td>
-                            <td class="num font-medium text-ink">{{ money_exact($payment->balance) }}</td>
-                            <td><span class="badge-{{ $payment->getStatusColor() }}">{{ $payment->getStatusLabel() }}</span></td>
-                            <td class="whitespace-nowrap">{{ $payment->paid_date?->format('j M Y') ?? '—' }}</td>
+                            <td><span class="font-medium text-ink">{{ $invoice->label() }}</span><span class="block text-xs text-ink-muted">{{ $invoice->academic_year ?? 'No session' }}@if($invoice->semester) · Semester {{ $invoice->semester }}@endif</span></td>
+                            <td class="whitespace-nowrap font-mono text-xs">{{ $invoice->referenceLabel() }}</td>
+                            <td class="num">{{ money_exact($invoice->total) }}</td>
+                            <td class="num">{{ money_exact($invoice->amount_paid) }}</td>
+                            <td class="num font-medium text-ink">{{ money_exact($invoice->balance()) }}</td>
+                            <td><span class="badge-{{ $invoice->statusTone() }}">{{ $invoice->statusLabel() }}</span></td>
+                            <td class="whitespace-nowrap">{{ $invoice->lastPaidOn()?->format('j M Y') ?? '—' }}</td>
                         </tr>
                     @endforeach
                 </tbody>

@@ -10,7 +10,7 @@ use App\Models\Notification;
 use App\Models\Department;
 use App\Models\University;
 use App\Models\Role;
-use App\Models\Payment;
+use App\Models\Invoice;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -105,9 +105,9 @@ class ParentStudentConnectionWorkflowTest extends TestCase
             );
         }
 
-        Payment::create(['student_id' => $children['STU-2024-001']->id, 'transaction_id' => 'PARENT-MULTI-001', 'reference_number' => 'PARENT-MULTI-001', 'type' => 'tuition', 'amount' => 1000, 'paid_amount' => 1000, 'balance' => 0, 'status' => 'paid']);
-        Payment::create(['student_id' => $children['STU-2024-002']->id, 'transaction_id' => 'PARENT-MULTI-002', 'reference_number' => 'PARENT-MULTI-002', 'type' => 'tuition', 'amount' => 2000, 'paid_amount' => 500, 'balance' => 1500, 'status' => 'partial']);
-        Payment::create(['student_id' => $children['STU-2024-003']->id, 'transaction_id' => 'PARENT-MULTI-003', 'reference_number' => 'PARENT-MULTI-003', 'type' => 'tuition', 'amount' => 3000, 'paid_amount' => 0, 'balance' => 3000, 'status' => 'pending']);
+        $this->recordFee(['student_id' => $children['STU-2024-001']->id, 'transaction_id' => 'PARENT-MULTI-001', 'reference_number' => 'PARENT-MULTI-001', 'type' => 'tuition', 'amount' => 1000, 'paid_amount' => 1000, 'balance' => 0, 'status' => 'paid']);
+        $this->recordFee(['student_id' => $children['STU-2024-002']->id, 'transaction_id' => 'PARENT-MULTI-002', 'reference_number' => 'PARENT-MULTI-002', 'type' => 'tuition', 'amount' => 2000, 'paid_amount' => 500, 'balance' => 1500, 'status' => 'partial']);
+        $this->recordFee(['student_id' => $children['STU-2024-003']->id, 'transaction_id' => 'PARENT-MULTI-003', 'reference_number' => 'PARENT-MULTI-003', 'type' => 'tuition', 'amount' => 3000, 'paid_amount' => 0, 'balance' => 3000, 'status' => 'pending']);
 
         $this->actingAs($parent->user)->get(route('parent.dashboard'))
             ->assertOk()

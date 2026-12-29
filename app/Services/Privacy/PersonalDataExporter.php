@@ -36,7 +36,7 @@ class PersonalDataExporter
         ];
 
         if ($user->student) {
-            $student = $user->student()->with(['department', 'enrollments.course', 'results.course', 'payments'])->first();
+            $student = $user->student()->with(['department', 'enrollments.course', 'results.course', 'invoices.payments'])->first();
             $data['student_record'] = [
                 'student_id' => $student->student_id,
                 'department' => $student->department?->name,
@@ -55,11 +55,20 @@ class PersonalDataExporter
                     'academic_year' => $r->academic_year,
                     'semester' => $r->semester,
                 ])->values()->all(),
-                'payments' => $student->payments->map(fn ($p) => [
-                    'reference' => $p->reference_number,
-                    'type' => $p->type,
-                    'amount' => $p->amount,
-                    'status' => $p->status,
+                'invoices' => $student->invoices->map(fn ($i) => [
+                    'number' => $i->number,
+                    'academic_year' => $i->academic_year,
+                    'semester' => $i->semester,
+                    'total' => $i->total,
+                    'amount_paid' => $i->amount_paid,
+                    'status' => $i->status,
+                    'payments' => $i->payments->map(fn ($p) => [
+                        'reference' => $p->reference,
+                        'amount' => $p->amount,
+                        'paid_on' => $p->paid_on?->toDateString(),
+                        'status' => $p->status,
+                        'receipt_number' => $p->receipt_number,
+                    ])->values()->all(),
                 ])->values()->all(),
                 'parent_links' => $student->hasMany(\App\Models\ParentChildLink::class)->with('parent.user')->get()->map(fn ($link) => [
                     'parent' => $link->parent?->user?->name,

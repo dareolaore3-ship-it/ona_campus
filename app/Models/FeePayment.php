@@ -12,7 +12,7 @@ class FeePayment extends Model
 
     public const METHODS = ['bank_transfer' => 'Bank transfer', 'bank_deposit' => 'Bank deposit', 'pos' => 'POS', 'cash' => 'Cash at bursary', 'other' => 'Other'];
 
-    protected $fillable = ['university_id', 'invoice_id', 'submitted_by', 'amount', 'method', 'reference', 'paid_on', 'evidence_path', 'status', 'verified_by', 'verified_at', 'receipt_number', 'review_note'];
+    protected $fillable = ['university_id', 'invoice_id', 'submitted_by', 'amount', 'method', 'reference', 'paid_on', 'evidence_path', 'status', 'verified_by', 'verified_at', 'receipt_number', 'review_note', 'legacy_payment_id'];
 
     protected $casts = ['amount' => 'decimal:2', 'paid_on' => 'date', 'verified_at' => 'datetime'];
 

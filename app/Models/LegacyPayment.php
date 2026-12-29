@@ -2,13 +2,32 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class Payment extends Model
+/**
+ * ARCHIVED, READ-ONLY. The older "recorded payments" ledger, kept for audit after every
+ * row was mapped onto the invoice ledger (see LegacyPaymentImporter). Invoices and
+ * FeePayment are the only fee ledger the application reads or writes.
+ */
+class LegacyPayment extends Model
 {
-    use HasFactory;
+    protected $table = 'legacy_payments';
+
+    protected static function booted(): void
+    {
+        $deny = function () {
+            throw new \LogicException('The legacy recorded-payments ledger is archived and read-only. Record fees on invoices instead.');
+        };
+        static::creating($deny);
+        static::updating($deny);
+        static::deleting($deny);
+    }
+
+    public function migratedInvoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class, 'migrated_invoice_id');
+    }
 
     protected $fillable = [
         'student_id',
@@ -36,6 +55,7 @@ class Payment extends Model
         'due_date' => 'date',
         'paid_date' => 'date',
         'metadata' => 'json',
+        'archived_at' => 'datetime',
     ];
 
     public function student(): BelongsTo

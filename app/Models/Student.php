@@ -76,9 +76,16 @@ class Student extends Model
         return $this->hasMany(Attendance::class);
     }
 
-    public function payments(): HasMany
+    /** Archived rows of the old recorded-payments ledger (read-only; see invoices()). */
+    public function legacyPayments(): HasMany
     {
-        return $this->hasMany(Payment::class);
+        return $this->hasMany(LegacyPayment::class);
+    }
+
+    /** Every payment on this student's invoices (the single fee ledger). */
+    public function feePayments(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
+    {
+        return $this->hasManyThrough(FeePayment::class, Invoice::class);
     }
 
     public function results(): HasMany
@@ -151,17 +158,9 @@ class Student extends Model
 
     public function getPaymentSummary(): array
     {
-        $totalDue = $this->payments()->sum('amount');
-        $totalPaid = $this->payments()->sum('paid_amount');
-        $totalBalance = max(0, $totalDue - $totalPaid);
-
-        return [
-            'total_due' => $totalDue,
-            'total_paid' => $totalPaid,
-            'balance' => $totalBalance,
-            'overdue_count' => $this->payments()->where('status', 'overdue')->count(),
-            'pending_count' => $this->payments()->where('status', 'pending')->count(),
-        ];
+        return app(\App\Services\Finance\FeeLedger::class)->summarize(
+            app(\App\Services\Finance\FeeLedger::class)->invoicesFor([$this->id])->withoutGlobalScope('institution')->get()
+        );
     }
 
     public function getGradeDistribution(): array
