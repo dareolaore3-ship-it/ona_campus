@@ -191,7 +191,7 @@
     .mk-h2 { @apply text-balance font-display text-[1.875rem] font-semibold leading-[1.08] text-ink sm:text-[2.625rem]; letter-spacing: -0.032em; }
     .mk-h3 { @apply font-display text-xl font-semibold text-ink; }
     .mk-lead { @apply mt-5 max-w-2xl text-[1.0625rem] leading-8 text-ink-muted sm:text-lg; }
-    .mk-nav-link { @apply rounded-md px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:bg-paper hover:text-ink; }
+    .mk-nav-link { @apply whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:bg-paper hover:text-ink; }
     .mk-nav-link.active { @apply text-primary-700; }
     .mk-feature { @apply rounded-[var(--ona-radius-lg)] border border-line bg-white p-6; }
     .mk-icon { @apply flex h-10 w-10 items-center justify-center rounded-md bg-primary-50 text-primary-700; }

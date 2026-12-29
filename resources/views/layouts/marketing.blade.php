@@ -22,7 +22,7 @@
         @else
             <a href="{{ route('landing') }}" class="rounded-md"><x-brand-lockup /></a>
         @endif
-        <nav class="hidden items-center gap-1 md:flex" aria-label="Main">
+        <nav class="hidden items-center gap-1 lg:flex" aria-label="Main">
             @hasSection('nav')
                 @yield('nav')
             @else
@@ -33,7 +33,7 @@
                 <a href="{{ route('contact') }}" class="mk-nav-link {{ request()->routeIs('contact') ? 'active' : '' }}">Contact</a>
             @endif
         </nav>
-        <div class="hidden items-center gap-2 md:flex">
+        <div class="hidden shrink-0 items-center gap-2 lg:flex [&_a]:whitespace-nowrap">
             @auth
                 <a href="{{ route('dashboard') }}" class="btn-primary btn-sm">Open dashboard <x-icon name="arrow-right" class="h-4 w-4" /></a>
             @else
@@ -45,11 +45,11 @@
                 @endif
             @endauth
         </div>
-        <button type="button" class="btn-icon btn-ghost md:hidden" @click="open = !open" :aria-expanded="open.toString()" aria-controls="mobile-menu" aria-label="Menu">
+        <button type="button" class="btn-icon btn-ghost lg:hidden" @click="open = !open" :aria-expanded="open.toString()" aria-controls="mobile-menu" aria-label="Menu">
             <x-icon name="menu" x-show="!open" /><x-icon name="x" x-show="open" x-cloak />
         </button>
     </div>
-    <nav id="mobile-menu" x-show="open" x-cloak x-transition.opacity class="border-t border-line bg-white md:hidden" aria-label="Mobile">
+    <nav id="mobile-menu" x-show="open" x-cloak x-transition.opacity class="border-t border-line bg-white lg:hidden" aria-label="Mobile">
         <div class="mk-container flex flex-col gap-1 py-4">
             @hasSection('nav')
                 @yield('nav')
@@ -64,6 +64,13 @@
                 <a href="{{ route('dashboard') }}" class="btn-primary mt-3">Open dashboard</a>
             @else
                 <a href="{{ route('login') }}" class="btn-secondary mt-3">Sign in</a>
+                <div class="mt-1 grid [&>a]:min-h-10 [&>a]:w-full">
+                    @hasSection('header_cta')
+                        @yield('header_cta')
+                    @else
+                        <a href="{{ route('contact') }}" class="btn-primary">Request a demo</a>
+                    @endif
+                </div>
             @endauth
         </div>
     </nav>
