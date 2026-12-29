@@ -4,7 +4,7 @@
     $me = auth()->user();
     $isAuthor = $discussion->user_id === $me->id;
     $canModerate = $isAuthor || $me->isSuperAdmin() || ($me->isUniversityAdmin() && $me->university_id && (int) $discussion->university_id === (int) $me->university_id);
-    $topLevel = $discussion->comments->whereNull('parent_id');
+    $byId = $discussion->comments->keyBy('id');
 @endphp
 @section('content')
 <div class="mx-auto grid max-w-6xl gap-8 xl:grid-cols-[1fr_17rem]">
@@ -18,6 +18,7 @@
                 <p class="text-sm text-ink-muted">{{ $discussion->user?->name }} · <time datetime="{{ $discussion->created_at?->toIso8601String() }}">{{ $discussion->getTimeAgo() }}</time> · {{ number_format((int) $discussion->views) }} views</p>
                 <div class="whitespace-pre-line leading-7 text-ink-soft">{{ $discussion->content }}</div>
                 @if($discussion->tags)<div class="flex flex-wrap gap-1.5">@foreach($discussion->tags as $tag)<span class="chip">#{{ $tag }}</span>@endforeach</div>@endif
+                @include('community.partials.reactions', ['kind' => 'discussion', 'id' => $discussion->id, 'summary' => $reactions['discussion']])
             </div>
             @if($canModerate)
                 <div class="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3">
@@ -29,16 +30,33 @@
 
         <section aria-labelledby="replies-h" class="space-y-4">
             <h2 id="replies-h" class="section-title">{{ $discussion->comments->count() }} {{ \Illuminate\Support\Str::plural('reply', $discussion->comments->count()) }}</h2>
-            @if($topLevel->isEmpty())
+            @if($threads->isEmpty())
                 <p class="text-sm text-ink-muted">No replies yet.</p>
             @else
                 <ol class="card divide-y divide-line" role="list">
-                    @foreach($topLevel as $comment)
+                    @foreach($threads as $thread)
+                        @php($comment = $thread['comment'])
                         <li id="comment-{{ $comment->id }}" class="px-5 py-4 {{ $comment->is_solution ? 'bg-success-50/60' : '' }}">
                             <div class="flex flex-wrap items-center gap-2 text-sm"><span class="font-medium text-ink">{{ $comment->user?->name }}</span><span class="text-xs text-ink-muted">{{ $comment->getTimeAgo() }}</span>@if($comment->is_solution)<span class="badge-success"><x-icon name="check" class="h-3 w-3" /> Answer</span>@endif</div>
                             <p class="mt-1.5 whitespace-pre-line text-sm leading-6 text-ink-soft">{{ $comment->content }}</p>
-                            @if($comment->replies && $comment->replies->isNotEmpty())
-                                <ul class="mt-3 space-y-3 border-l-2 border-line pl-4" role="list">@foreach($comment->replies as $reply)<li class="text-sm"><span class="font-medium text-ink">{{ $reply->user?->name }}</span> <span class="text-xs text-ink-muted">{{ $reply->getTimeAgo() }}</span><p class="mt-1 whitespace-pre-line text-ink-soft">{{ $reply->content }}</p></li>@endforeach</ul>
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                @include('community.partials.reactions', ['kind' => 'comment', 'id' => $comment->id, 'summary' => $reactions['comments'][$comment->id]])
+                                @include('community.partials.reply', ['discussion' => $discussion, 'parent' => $comment])
+                            </div>
+                            @if($thread['replies']->isNotEmpty())
+                                <ul class="mt-3 space-y-3 border-l-2 border-line pl-4" role="list">
+                                    @foreach($thread['replies'] as $reply)
+                                        <li id="comment-{{ $reply->id }}" class="text-sm">
+                                            <span class="font-medium text-ink">{{ $reply->user?->name }}</span> <span class="text-xs text-ink-muted">{{ $reply->getTimeAgo() }}</span>
+                                            @if((int) $reply->parent_id !== (int) $comment->id && ($to = $byId->get($reply->parent_id)))<span class="block text-xs text-ink-muted"><x-icon name="corner-down-right" class="inline h-3 w-3" /> in reply to {{ $to->user?->name }}</span>@endif
+                                            <p class="mt-1 whitespace-pre-line text-ink-soft">{{ $reply->content }}</p>
+                                            <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                                                @include('community.partials.reactions', ['kind' => 'comment', 'id' => $reply->id, 'summary' => $reactions['comments'][$reply->id]])
+                                                @include('community.partials.reply', ['discussion' => $discussion, 'parent' => $reply])
+                                            </div>
+                                        </li>
+                                    @endforeach
+                                </ul>
                             @endif
                             @if($isAuthor && ! $comment->is_solution && $comment->user_id !== $me->id)
                                 <form method="POST" action="{{ route('community.comments.solution', $comment) }}" class="mt-2">@csrf<button type="submit" class="btn-ghost btn-sm">Mark as the answer</button></form>
