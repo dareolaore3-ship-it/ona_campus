@@ -158,13 +158,13 @@ class DemoCampusSeeder extends Seeder
             return Course::withoutGlobalScopes()->updateOrCreate(
                 ['university_id' => $institution->id, 'code' => $code],
                 ['department_id' => $department->id, 'lecturer_id' => $lecturer?->id, 'name' => $name, 'credits' => $units, 'year' => (string) $level,
-                    'semester' => $semester, 'academic_year' => $session, 'type' => str_starts_with($code, 'GST') ? 'general' : 'core', 'hours_per_week' => $units,
+                    'semester' => $semester, 'academic_year' => $session, 'type' => $code === 'EEE 101' ? 'practical' : 'core', 'hours_per_week' => $units,
                     'max_students' => 120, 'status' => $status, 'description' => "Synthetic course for demonstration: {$name}."]
             );
         };
         $current = collect($first)->map(fn ($r) => $make($r, '1', $year, 'active'));
         // Last session's courses: level-1 first semester (re-used rows above) plus second-semester courses.
-        $past = collect($second)->map(fn ($r) => $make($r, '2', $previousYear, 'inactive'));
+        $past = collect($second)->map(fn ($r) => $make($r, '2', $previousYear, 'completed'));
 
         return [$current, $past];
     }
