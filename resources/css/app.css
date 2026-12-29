@@ -48,7 +48,8 @@
     .page-content { @apply flex min-h-screen flex-col; padding-top: 4rem; }
     .page-inner { @apply mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10; }
     .page-header { @apply mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end; }
-    .page-actions { @apply flex flex-wrap items-center gap-2; }
+    .page-actions { @apply flex shrink-0 flex-wrap items-center gap-2 sm:max-w-[50%] sm:justify-end; }
+    .page-actions > .btn, .page-actions > [class*="btn-"] { @apply whitespace-nowrap; }
     .page-title { @apply font-display text-[1.75rem] font-semibold leading-[1.1] text-ink sm:text-[2.25rem]; }
     .page-subtitle { @apply mt-2 max-w-2xl text-[0.9375rem] leading-6 text-ink-muted; }
     .eyebrow { @apply mb-2 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary-700; }
