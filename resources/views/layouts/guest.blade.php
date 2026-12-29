@@ -8,28 +8,29 @@
         @include('layouts.partials.head-meta')
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="font-sans text-secondary-900 antialiased">
+    <body class="bg-paper font-sans text-ink antialiased">
         <a href="#main-content" class="skip-link">Skip to main content</a>
-        <div class="auth-shell flex min-h-screen bg-secondary-50">
-            <aside class="auth-visual relative hidden overflow-hidden text-white lg:flex lg:w-[42%] lg:flex-col lg:justify-between lg:p-12 xl:p-16" aria-label="{{ brand_name() }}">
-                <a href="{{ route('landing') }}" class="relative rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-300"><x-brand-lockup tone="light" :subtitle="config('brand.tagline')" /></a>
+        <div class="flex min-h-screen">
+            <aside class="university-hero !rounded-none relative hidden lg:flex lg:w-[42%] lg:flex-col lg:justify-between lg:p-12 xl:p-16" aria-label="About {{ brand_name() }}">
+                <a href="{{ route('landing') }}" class="relative w-fit rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-300"><x-brand-lockup tone="light" :subtitle="config('brand.tagline')" /></a>
                 <div class="relative max-w-md">
-                    <p class="mk-eyebrow !text-primary-200">Secure access</p>
-                    <h1 class="mt-4 text-3xl font-extrabold leading-tight xl:text-4xl">One account for your institution's academic life.</h1>
-                    <ul class="mt-8 space-y-4 text-sm leading-6 text-primary-100">
-                        <li class="flex gap-3"><span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent-400" aria-hidden="true"></span>Students see their own courses, attendance, results and fees.</li>
-                        <li class="flex gap-3"><span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent-400" aria-hidden="true"></span>Parents see a child's records only after the student approves.</li>
-                        <li class="flex gap-3"><span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent-400" aria-hidden="true"></span>Each institution's data is kept separate from every other institution's.</li>
+                    <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-300">Secure access</p>
+                    <p class="mt-4 font-display text-3xl font-semibold leading-tight xl:text-4xl">One account for your institution's academic life.</p>
+                    <ul class="mt-8 space-y-4 text-sm leading-6 text-white/75" role="list">
+                        <li class="flex gap-3"><x-icon name="graduation-cap" class="mt-0.5 h-4 w-4 shrink-0 text-accent-300" />Students see their own courses, attendance, results and fees.</li>
+                        <li class="flex gap-3"><x-icon name="heart-handshake" class="mt-0.5 h-4 w-4 shrink-0 text-accent-300" />Parents see a child's records only after the student approves.</li>
+                        <li class="flex gap-3"><x-icon name="shield-check" class="mt-0.5 h-4 w-4 shrink-0 text-accent-300" />Each institution's data is kept separate from every other institution's.</li>
                     </ul>
                 </div>
-                <p class="relative text-xs text-primary-200">&copy; {{ date('Y') }} {{ brand_name() }} · <a href="{{ route('privacy') }}" class="underline hover:text-white">Privacy</a> · <a href="{{ route('terms') }}" class="underline hover:text-white">Terms</a></p>
+                <p class="relative text-xs text-white/60">&copy; {{ date('Y') }} {{ brand_name() }} · <a href="{{ route('privacy') }}" class="underline underline-offset-2 hover:text-white">Privacy</a> · <a href="{{ route('terms') }}" class="underline underline-offset-2 hover:text-white">Terms</a></p>
             </aside>
-            <main id="main-content" class="flex min-h-screen flex-1 flex-col items-center justify-center px-5 py-8 sm:px-8 sm:py-12 lg:px-12 xl:px-20">
-                <div class="mb-8 flex w-full max-w-md items-center justify-between lg:hidden">
-                    <a href="{{ route('landing') }}"><x-brand-lockup /></a>
-                    <span class="text-xs font-semibold uppercase tracking-wider text-secondary-400">Secure access</span>
+            <main id="main-content" class="flex min-h-screen flex-1 flex-col px-5 py-6 sm:px-8 sm:py-10 lg:items-center lg:justify-center lg:px-12 xl:px-20">
+                <div class="mb-10 flex w-full max-w-md items-center justify-between self-center lg:hidden">
+                    <a href="{{ route('landing') }}" class="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><x-brand-lockup /></a>
+                    <span class="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted"><x-icon name="lock" class="h-3.5 w-3.5" /> Secure access</span>
                 </div>
-                <div class="w-full max-w-md">{{ $slot ?? '' }}@yield('content')</div>
+                <div class="w-full max-w-md self-center motion-enter">{{ $slot ?? '' }}@yield('content')</div>
+                <p class="mt-auto pt-10 text-center text-xs text-ink-muted lg:hidden"><a href="{{ route('privacy') }}" class="underline underline-offset-2">Privacy</a> · <a href="{{ route('terms') }}" class="underline underline-offset-2">Terms</a></p>
             </main>
         </div>
     </body>

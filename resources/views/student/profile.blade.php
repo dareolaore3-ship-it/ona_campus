@@ -1,48 +1,50 @@
 @extends('layouts.app')
-@section('title', 'Profile · ' . institution_name())
+@section('title', 'My profile · ' . institution_name())
+@php $user = auth()->user(); @endphp
 @section('content')
-<div class="animate-fade-in max-w-2xl mx-auto">
-    <div class="page-header"><h1 class="page-title">My Profile</h1><p class="page-subtitle">Manage your account settings</p></div>
-    <div class="card p-6">
-        <div class="flex items-center gap-4 mb-6 pb-6 border-b border-secondary-100">
-            <img src="{{ auth()->user()->getAvatarUrl() }}" alt="" class="w-16 h-16 rounded-full object-cover">
-            <div>
-                <p class="text-lg font-semibold text-secondary-800">{{ auth()->user()->name }}</p>
-                <p class="text-sm text-secondary-500">{{ auth()->user()->email }}</p>
-                <p class="text-xs text-secondary-400 capitalize">{{ auth()->user()->role?->name }} &middot; Student ID: {{ $student->student_id }}</p>
-            </div>
-        </div>
-        <form method="POST" action="{{ route('student.profile.update') }}" class="space-y-5">
-            @csrf @method('PUT')
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div><label class="form-label">Name</label><input type="text" name="name" value="{{ auth()->user()->name }}" class="form-input" required></div>
-                <div><label class="form-label">Phone</label><input type="tel" name="phone" value="{{ auth()->user()->phone }}" class="form-input"></div>
-                <div><label class="form-label">Date of Birth</label><input type="date" name="date_of_birth" value="{{ auth()->user()->date_of_birth?->format('Y-m-d') }}" class="form-input"></div>
-                <div><label class="form-label">Gender</label>
-                    <select name="gender" class="form-input">
-                        <option value="">Select</option>
-                        <option value="male" {{ auth()->user()->gender == 'male' ? 'selected' : '' }}>Male</option>
-                        <option value="female" {{ auth()->user()->gender == 'female' ? 'selected' : '' }}>Female</option>
-                        <option value="other" {{ auth()->user()->gender == 'other' ? 'selected' : '' }}>Other</option>
-                    </select>
-                </div>
-            </div>
-            <div><label class="form-label">Address</label><textarea name="address" rows="2" class="form-input">{{ auth()->user()->address }}</textarea></div>
-            <div class="flex items-center gap-3 pt-4 border-t border-secondary-100">
-                <button type="submit" class="btn-primary">Update Profile</button>
-            </div>
-        </form>
-        <div class="mt-8 pt-6 border-t border-secondary-100">
-            <h3 class="font-semibold text-secondary-800 mb-4">Change Password</h3>
-            <form method="POST" action="{{ route('student.password.change') }}" class="space-y-4">
+<div class="space-y-8">
+    <x-page-header eyebrow="Settings" title="My profile" :subtitle="$student->student_id . ' · ' . ($student->programme?->name ?? $student->department?->name ?? 'Department not assigned') . ' · Level ' . $student->year" />
+
+    <div class="max-w-4xl divide-y divide-line rounded-[var(--ona-radius)] border border-line bg-white">
+        <section class="grid gap-6 p-5 sm:p-6 md:grid-cols-[14rem_1fr]" aria-labelledby="details-h">
+            <div><h2 id="details-h" class="card-title">Personal details</h2><p class="mt-1 text-sm text-ink-muted">Your student number, programme and level are kept by the registry. Ask them to correct those.</p></div>
+            <form method="POST" action="{{ route('student.profile.update') }}" class="space-y-5">
                 @csrf @method('PUT')
-                <div><label class="form-label">Current Password</label><input type="password" name="current_password" class="form-input" required></div>
-                <div><label class="form-label">New Password</label><input type="password" name="password" class="form-input" required></div>
-                <div><label class="form-label">Confirm Password</label><input type="password" name="password_confirmation" class="form-input" required></div>
-                <button type="submit" class="btn-primary btn-sm">Change Password</button>
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div><x-input-label for="name" value="Full name" /><x-text-input id="name" name="name" type="text" :value="old('name', $user->name)" required autocomplete="name" /><x-input-error :messages="$errors->get('name')" /></div>
+                    <div><x-input-label for="phone" value="Phone" /><x-text-input id="phone" name="phone" type="tel" :value="old('phone', $user->phone)" autocomplete="tel" inputmode="tel" /><x-input-error :messages="$errors->get('phone')" /></div>
+                    <div><x-input-label for="date_of_birth" value="Date of birth" /><x-text-input id="date_of_birth" name="date_of_birth" type="date" :value="old('date_of_birth', $user->date_of_birth?->format('Y-m-d'))" autocomplete="bday" /><x-input-error :messages="$errors->get('date_of_birth')" /></div>
+                    <div><x-input-label for="gender" value="Gender" />
+                        <select id="gender" name="gender" class="form-input">
+                            <option value="">Prefer not to say</option>
+                            @foreach(['male' => 'Male', 'female' => 'Female', 'other' => 'Other'] as $value => $label)<option value="{{ $value }}" @selected(old('gender', $user->gender) === $value)>{{ $label }}</option>@endforeach
+                        </select>
+                    </div>
+                </div>
+                <div><x-input-label for="address" value="Address" /><textarea id="address" name="address" rows="2" class="form-input" autocomplete="street-address">{{ old('address', $user->address) }}</textarea><x-input-error :messages="$errors->get('address')" /></div>
+                <button type="submit" class="btn-primary">Save details</button>
             </form>
-        </div>
+        </section>
+        <section class="grid gap-6 p-5 sm:p-6 md:grid-cols-[14rem_1fr]" aria-labelledby="password-h">
+            <div><h2 id="password-h" class="card-title">Password</h2><p class="mt-1 text-sm text-ink-muted">At least 8 characters.</p></div>
+            <form method="POST" action="{{ route('student.password.change') }}" class="space-y-5">
+                @csrf @method('PUT')
+                <div><x-input-label for="current_password" value="Current password" /><x-text-input id="current_password" name="current_password" type="password" required autocomplete="current-password" /><x-input-error :messages="$errors->get('current_password')" /></div>
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div><x-input-label for="password" value="New password" /><x-text-input id="password" name="password" type="password" required autocomplete="new-password" minlength="8" /><x-input-error :messages="$errors->get('password')" /></div>
+                    <div><x-input-label for="password_confirmation" value="Confirm new password" /><x-text-input id="password_confirmation" name="password_confirmation" type="password" required autocomplete="new-password" /></div>
+                </div>
+                <button type="submit" class="btn-primary">Update password</button>
+            </form>
+        </section>
+        <section class="grid gap-6 p-5 sm:p-6 md:grid-cols-[14rem_1fr]" aria-labelledby="more-h">
+            <div><h2 id="more-h" class="card-title">Privacy &amp; notifications</h2></div>
+            <div class="flex flex-wrap gap-3">
+                <a href="{{ route('student.parent-requests') }}" class="btn-secondary"><x-icon name="heart-handshake" class="h-4 w-4" /> Parent access</a>
+                <a href="{{ route('notifications.preferences') }}" class="btn-secondary"><x-icon name="bell" class="h-4 w-4" /> Notification preferences</a>
+            </div>
+        </section>
+        @include('profile.partials.privacy-data')
     </div>
 </div>
-<div class="mt-6">@include('profile.partials.privacy-data')</div>
 @endsection

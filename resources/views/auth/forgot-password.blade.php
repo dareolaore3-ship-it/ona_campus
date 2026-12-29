@@ -1,24 +1,15 @@
 <x-guest-layout>
-    <div class="mb-8"><p class="text-xs font-bold uppercase tracking-[.2em] text-primary-700">Account recovery</p><h1 class="mt-3 font-display text-3xl font-extrabold tracking-tight text-slate-900">Reset your password</h1><p class="mt-3 text-sm leading-6 text-slate-500">Enter the email address linked to your account and we’ll send you a secure reset link.</p></div>
-
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
-
-    <form method="POST" action="{{ route('password.email') }}">
+    <x-auth-heading eyebrow="Account recovery" title="Reset your password" lead="Enter the email address on your account and we'll send you a link to choose a new password. The link expires after 60 minutes." />
+    <x-auth-session-status class="mb-6" :status="session('status')" />
+    <form method="POST" action="{{ route('password.email') }}" class="space-y-5">
         @csrf
-
-        <!-- Email Address -->
         <div>
             <x-input-label for="email" :value="__('Email address')" />
-            <x-text-input id="email" class="form-input block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="email" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+            <x-text-input id="email" type="email" name="email" :value="old('email')" required autofocus autocomplete="email" autocapitalize="none" spellcheck="false" />
+            <x-input-error :messages="$errors->get('email')" />
         </div>
-
-        <div class="flex items-center justify-end mt-4">
-            <x-primary-button class="w-full justify-center">
-                {{ __('Email Password Reset Link') }}
-            </x-primary-button>
-        </div>
+        <button type="submit" class="btn-primary btn-lg w-full"><x-icon name="mail" class="h-4 w-4" /> Email me a reset link</button>
     </form>
-    <p class="mt-8 text-center text-sm text-slate-500"><a href="{{ route('login') }}" class="font-semibold text-primary-700 hover:text-primary-800">Return to sign in</a></p>
+    <p class="mt-6 text-sm text-ink-muted">Only have a student or staff ID? Ask your institution's registry to confirm the email on your record.</p>
+    <p class="mt-8 border-t border-line pt-6 text-sm"><a href="{{ route('login') }}" class="link inline-flex items-center gap-1"><x-icon name="chevron-left" class="h-4 w-4" /> Back to sign in</a></p>
 </x-guest-layout>
