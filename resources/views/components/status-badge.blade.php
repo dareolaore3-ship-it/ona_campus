@@ -2,7 +2,7 @@
 @php
     $map = [
         'published' => 'success', 'approved' => 'success', 'verified' => 'success', 'paid' => 'success', 'enrolled' => 'success', 'admitted' => 'success', 'active' => 'success', 'present' => 'success', 'answered' => 'success', 'returned' => 'success',
-        'submitted' => 'info', 'under_review' => 'info', 'partial' => 'info', 'late' => 'info', 'open' => 'warning',
+        'submitted' => 'info', 'hod_approved' => 'info', 'faculty_approved' => 'info', 'under_review' => 'info', 'partial' => 'info', 'late' => 'info', 'open' => 'warning',
         'pending' => 'warning', 'unpaid' => 'warning', 'draft' => 'secondary', 'excused' => 'secondary', 'withdrawn' => 'secondary', 'cancelled' => 'secondary', 'dropped' => 'secondary', 'closed' => 'secondary',
         'rejected' => 'danger', 'absent' => 'danger', 'overdue' => 'danger', 'suspended' => 'danger',
     ];

@@ -36,6 +36,10 @@ class Result extends Model
         'approved_at',
         'published_by',
         'review_note',
+        'hod_approved_by',
+        'hod_approved_at',
+        'faculty_approved_by',
+        'faculty_approved_at',
     ];
 
     protected $casts = [

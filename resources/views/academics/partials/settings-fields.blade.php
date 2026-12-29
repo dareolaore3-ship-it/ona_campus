@@ -3,11 +3,17 @@
         <legend class="fieldset-legend">Results</legend>
         <label class="flex items-start gap-3 text-sm"><input type="checkbox" name="results_require_approval" value="1" class="form-check mt-0.5" @checked($institution->setting('results_require_approval'))>
             <span><span class="font-medium">Results need approval before publication</span><span class="block text-ink-muted">Lecturers submit; an administrator approves and publishes. Recommended.</span></span></label>
+        <label class="mt-3 flex items-start gap-3 text-sm"><input type="checkbox" name="results_require_hod_review" value="1" class="form-check mt-0.5" @checked($institution->setting('results_require_hod_review'))>
+            <span><span class="font-medium">Head of department reviews first</span><span class="block text-ink-muted">Submitted results go to the course's HOD before the institution can approve them.</span></span></label>
+        <label class="mt-3 flex items-start gap-3 text-sm"><input type="checkbox" name="results_require_faculty_review" value="1" class="form-check mt-0.5" @checked($institution->setting('results_require_faculty_review'))>
+            <span><span class="font-medium">Faculty officer reviews next</span><span class="block text-ink-muted">After any HOD review, the faculty officer signs off before institution approval.</span></span></label>
     </fieldset>
     <fieldset class="fieldset">
         <legend class="fieldset-legend">Course registration</legend>
         <label class="flex items-start gap-3 text-sm"><input type="checkbox" name="registration_requires_approval" value="1" class="form-check mt-0.5" @checked($institution->setting('registration_requires_approval'))>
             <span><span class="font-medium">Registrations need approval</span><span class="block text-ink-muted">Each registration waits for the registry or an administrator.</span></span></label>
+        <label class="mt-3 flex items-start gap-3 text-sm"><input type="checkbox" name="registration_requires_hod_approval" value="1" class="form-check mt-0.5" @checked($institution->setting('registration_requires_hod_approval'))>
+            <span><span class="font-medium">Head of department approves first</span><span class="block text-ink-muted">The course's HOD signs off before the registry gives the final approval.</span></span></label>
         <div class="field-grid mt-4">
             <div><label class="form-label" for="min">Minimum units per term</label><input id="min" type="number" name="min_credits_per_term" min="0" max="60" class="form-input" value="{{ old('min_credits_per_term', $institution->setting('min_credits_per_term')) }}"></div>
             <div><label class="form-label" for="max">Maximum units per term</label><input id="max" type="number" name="max_credits_per_term" min="1" max="60" class="form-input" value="{{ old('max_credits_per_term', $institution->setting('max_credits_per_term')) }}"></div>

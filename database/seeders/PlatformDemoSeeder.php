@@ -65,6 +65,9 @@ class PlatformDemoSeeder extends Seeder
 
         $faculty = Faculty::withoutGlobalScopes()->firstOrCreate(['university_id' => $institution->id, 'name' => 'Faculty of Science and Technology'], ['code' => 'FST']);
         Department::withoutGlobalScopes()->where('university_id', $institution->id)->whereNull('faculty_id')->update(['faculty_id' => $faculty->id]);
+        // Demo faculty officers (if any) oversee this faculty.
+        \App\Models\User::where('university_id', $institution->id)->whereNull('faculty_id')
+            ->whereHas('role', fn ($q) => $q->where('slug', \App\Models\Role::FACULTY_OFFICER))->update(['faculty_id' => $faculty->id]);
         foreach (Department::withoutGlobalScopes()->where('university_id', $institution->id)->get() as $department) {
             Programme::withoutGlobalScopes()->firstOrCreate(
                 ['university_id' => $institution->id, 'code' => strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $department->code ?: $department->name), 0, 6))],

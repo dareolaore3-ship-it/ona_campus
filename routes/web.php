@@ -336,8 +336,37 @@ foreach (['hod', 'faculty-officer', 'department-officer'] as $officerRole) {
             Route::get('/students', [OfficerDashboardController::class, 'students'])->name('students');
             Route::get('/lecturers', [OfficerDashboardController::class, 'lecturers'])->name('lecturers');
             Route::get('/courses', [OfficerDashboardController::class, 'courses'])->name('courses');
+            Route::get('/students/{student}', [\App\Http\Controllers\Academic\OfficerWorkflowController::class, 'student'])->name('students.show');
         });
 }
+
+// Officer workflows (scope enforced in OfficerWorkflowController via OfficerScope)
+Route::middleware(['auth', 'role:hod'])->prefix('hod')->name('hod.')->controller(\App\Http\Controllers\Academic\OfficerWorkflowController::class)->group(function () {
+    Route::get('/registrations', 'registrations')->name('registrations');
+    Route::post('/registrations/{enrollment}/approve', 'approveRegistration')->name('registrations.approve');
+    Route::post('/registrations/{enrollment}/reject', 'rejectRegistration')->name('registrations.reject');
+    Route::get('/results', 'results')->name('results');
+    Route::post('/results/{course}', 'decideResults')->name('results.decide');
+    Route::put('/courses/{course}/lecturer', 'allocateLecturer')->name('courses.allocate');
+    Route::get('/attendance', 'attendance')->name('attendance');
+    Route::post('/attendance/{course}/alert', 'alertAttendance')->name('attendance.alert');
+});
+Route::middleware(['auth', 'role:faculty-officer'])->prefix('faculty-officer')->name('faculty.officer.')->controller(\App\Http\Controllers\Academic\OfficerWorkflowController::class)->group(function () {
+    Route::get('/results', 'results')->name('results');
+    Route::post('/results/{course}', 'decideResults')->name('results.decide');
+    Route::get('/reports', 'report')->name('reports');
+    Route::get('/timetable', 'timetable')->name('timetable');
+});
+Route::middleware(['auth', 'role:department-officer'])->prefix('department-officer')->name('department.officer.')->controller(\App\Http\Controllers\Academic\OfficerWorkflowController::class)->group(function () {
+    Route::get('/timetable', 'timetable')->name('timetable');
+    Route::post('/timetable', 'storeTimetable')->name('timetable.store');
+    Route::delete('/timetable/{timetable}', 'destroyTimetable')->name('timetable.destroy');
+    Route::put('/students/{student}', 'updateStudent')->name('students.update');
+    Route::post('/courses', 'storeCourse')->name('courses.store');
+    Route::post('/courses/{course}/status', 'toggleCourse')->name('courses.status');
+    Route::get('/enquiries', 'enquiries')->name('enquiries');
+    Route::put('/enquiries/{enquiry}', 'updateEnquiry')->name('enquiries.update');
+});
 
 /*
 |--------------------------------------------------------------------------

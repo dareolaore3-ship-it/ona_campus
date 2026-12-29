@@ -62,6 +62,9 @@ class University extends Model
     public const SETTING_DEFAULTS = [
         'results_require_approval' => false,
         'registration_requires_approval' => false,
+        'registration_requires_hod_approval' => false,
+        'results_require_hod_review' => false,
+        'results_require_faculty_review' => false,
         'min_credits_per_term' => 0,
         'max_credits_per_term' => 30,
         'attendance_threshold' => 75,

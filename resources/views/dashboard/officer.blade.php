@@ -6,7 +6,7 @@
     $roleName = auth()->user()->role?->name ?? 'Officer';
     $firstName = greeting_name(auth()->user()->name);
     $greeting = time_greeting();
-    $scope = $department ? 'Department of ' . $department->name : 'University-wide scope';
+    $scope = ($scopeName ?? null) ?: ($department ? 'Department of ' . $department->name : 'University-wide scope');
 @endphp
 @section('content')
 <div class="space-y-8">

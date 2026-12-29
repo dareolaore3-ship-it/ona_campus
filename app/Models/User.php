@@ -21,6 +21,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'role_id',
         'university_id',
         'department_id',
+        'faculty_id',
         'name',
         'email',
         'password',

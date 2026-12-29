@@ -27,6 +27,9 @@ class RegistrationApprovalController extends Controller
     {
         $this->assertInstitution($enrollment->course?->university_id);
         abort_unless($enrollment->status === 'pending', 422, 'This registration is not awaiting approval.');
+        if ($service->awaitingHod($enrollment)) {
+            return $this->error('This registration is waiting for the head of department to approve it first.');
+        }
         $service->approve($enrollment, auth()->user());
         $this->logActivity('registration.approved', "Registration #{$enrollment->id} approved", Enrollment::class, $enrollment->id);
 

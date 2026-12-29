@@ -134,6 +134,20 @@ class CourseRegistrationService
             ['type' => 'success', 'url' => route('student.courses'), 'dedupe_key' => "reg-approved:{$enrollment->id}"]);
     }
 
+    /** Departmental sign-off by the course's HOD; the registry still gives the final approval. */
+    public function hodApprove(Enrollment $enrollment, User $hod): void
+    {
+        $enrollment->update(['hod_approved_by' => $hod->id, 'hod_approved_at' => now()]);
+        $this->notifier->send($enrollment->student->user_id, 'registration', 'Head of department approved your registration',
+            "{$enrollment->course->code} {$enrollment->course->name} was approved by your head of department and now waits for the registry.",
+            ['type' => 'info', 'url' => route('student.courses'), 'dedupe_key' => "reg-hod-approved:{$enrollment->id}"]);
+    }
+
+    public function awaitingHod(Enrollment $enrollment): bool
+    {
+        return (bool) $enrollment->course?->university?->setting('registration_requires_hod_approval') && $enrollment->hod_approved_at === null;
+    }
+
     public function reject(Enrollment $enrollment, User $by, string $note): void
     {
         $enrollment->update(['status' => 'dropped', 'approved_by' => $by->id, 'approved_at' => now(), 'decision_note' => $note]);

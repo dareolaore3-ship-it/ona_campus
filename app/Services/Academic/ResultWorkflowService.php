@@ -92,9 +92,74 @@ class ResultWorkflowService
         return $count;
     }
 
+    /**
+     * Review chain: submitted -> [HOD: hod_approved] -> [faculty officer: faculty_approved]
+     * -> institution: approved -> published. The bracketed steps apply only when the
+     * institution switched them on; otherwise the chain is the original submitted -> approved.
+     */
+    public function stageBefore(string $step, Course $course): string
+    {
+        $institution = $course->university;
+        $hod = (bool) $institution?->setting('results_require_hod_review');
+        $faculty = (bool) $institution?->setting('results_require_faculty_review');
+
+        return match ($step) {
+            'hod' => 'submitted',
+            'faculty' => $hod ? 'hod_approved' : 'submitted',
+            default => $faculty ? 'faculty_approved' : ($hod ? 'hod_approved' : 'submitted'),
+        };
+    }
+
+    /** Departmental sign-off by the course's HOD. */
+    public function hodApprove(User $hod, Course $course, string $academicYear, string $semester): int
+    {
+        if (! $course->university?->setting('results_require_hod_review')) {
+            return 0;
+        }
+        $count = $this->termResults($course, $academicYear, $semester)->where('approval_stage', 'submitted')
+            ->update(['approval_stage' => 'hod_approved', 'hod_approved_by' => $hod->id, 'hod_approved_at' => now()]);
+        if ($count) {
+            ActivityLog::log('results.hod_approved', "HOD approved {$count} result(s) for {$course->code} {$academicYear} S{$semester}", ['entity_type' => Course::class, 'entity_id' => $course->id, 'severity' => 'warning']);
+        }
+
+        return $count;
+    }
+
+    /** Faculty-level sign-off by the faculty officer. */
+    public function facultyApprove(User $officer, Course $course, string $academicYear, string $semester): int
+    {
+        if (! $course->university?->setting('results_require_faculty_review')) {
+            return 0;
+        }
+        $count = $this->termResults($course, $academicYear, $semester)->where('approval_stage', $this->stageBefore('faculty', $course))
+            ->update(['approval_stage' => 'faculty_approved', 'faculty_approved_by' => $officer->id, 'faculty_approved_at' => now()]);
+        if ($count) {
+            ActivityLog::log('results.faculty_approved', "Faculty officer approved {$count} result(s) for {$course->code} {$academicYear} S{$semester}", ['entity_type' => Course::class, 'entity_id' => $course->id, 'severity' => 'warning']);
+        }
+
+        return $count;
+    }
+
+    /** An officer returns results at THEIR stage to the lecturer. */
+    public function officerReturn(User $officer, string $step, Course $course, string $academicYear, string $semester, string $note): int
+    {
+        $stage = $this->stageBefore($step, $course);
+        $count = $this->termResults($course, $academicYear, $semester)->where('approval_stage', $stage)->where('status', 'draft')
+            ->update(['approval_stage' => 'rejected', 'review_note' => $note]);
+        if ($count) {
+            ActivityLog::log('results.returned', "Returned {$count} result(s) for {$course->code} at {$step} review: {$note}", ['entity_type' => Course::class, 'entity_id' => $course->id]);
+            if ($course->lecturer?->user_id) {
+                $this->notifier->send($course->lecturer->user_id, 'results', 'Results returned for review',
+                    "{$course->code} results were returned: {$note}", ['type' => 'warning', 'url' => route('lecturer.gradebook', $course)]);
+            }
+        }
+
+        return $count;
+    }
+
     public function approve(User $reviewer, Course $course, string $academicYear, string $semester): int
     {
-        $count = $this->termResults($course, $academicYear, $semester)->where('approval_stage', 'submitted')
+        $count = $this->termResults($course, $academicYear, $semester)->where('approval_stage', $this->stageBefore('institution', $course))
             ->update(['approval_stage' => 'approved', 'approved_by' => $reviewer->id, 'approved_at' => now()]);
         ActivityLog::log('results.approved', "Approved {$count} result(s) for {$course->code} {$academicYear} S{$semester}", ['entity_type' => Course::class, 'entity_id' => $course->id, 'severity' => 'warning']);
 
@@ -103,7 +168,7 @@ class ResultWorkflowService
 
     public function reject(User $reviewer, Course $course, string $academicYear, string $semester, string $note): int
     {
-        $count = $this->termResults($course, $academicYear, $semester)->whereIn('approval_stage', ['submitted', 'approved'])->where('status', 'draft')
+        $count = $this->termResults($course, $academicYear, $semester)->whereIn('approval_stage', ['submitted', 'hod_approved', 'faculty_approved', 'approved'])->where('status', 'draft')
             ->update(['approval_stage' => 'rejected', 'review_note' => $note]);
         ActivityLog::log('results.returned', "Returned {$count} result(s) for {$course->code}: {$note}", ['entity_type' => Course::class, 'entity_id' => $course->id]);
         if ($count && $course->lecturer?->user_id) {
@@ -201,12 +266,14 @@ class ResultWorkflowService
     }
 
     /** @return Collection<int, object{course: Course, academic_year: string, semester: string, stage: string, count: int}> */
-    public function pendingBatches(int $institutionId): Collection
+    public function pendingBatches(int $institutionId, ?array $departmentIds = null, ?array $stages = null): Collection
     {
         return Result::query()
+            ->when($departmentIds !== null, fn ($q) => $q->whereIn('courses.department_id', $departmentIds ?: [0]))
+            ->when($stages !== null, fn ($q) => $q->whereIn('results.approval_stage', $stages))
             ->join('courses', 'courses.id', '=', 'results.course_id')
             ->where('courses.university_id', $institutionId)
-            ->whereIn('results.approval_stage', ['submitted', 'approved'])
+            ->whereIn('results.approval_stage', ['submitted', 'hod_approved', 'faculty_approved', 'approved'])
             ->groupBy('results.course_id', 'results.academic_year', 'results.semester', 'results.approval_stage')
             ->selectRaw('results.course_id, results.academic_year, results.semester, results.approval_stage, count(*) as total')
             ->get();

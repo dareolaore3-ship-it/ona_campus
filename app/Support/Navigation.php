@@ -131,11 +131,27 @@ class Navigation
             ],
             Role::HOD, Role::FACULTY_OFFICER, Role::DEPARTMENT_OFFICER => [
                 [null, [['Overview', str_replace('-', '.', $slug) . '.dashboard', 'layout-dashboard']]],
-                ['Department', [
-                    ['Students', str_replace('-', '.', $slug) . '.students', 'graduation-cap'],
+                [$slug === Role::FACULTY_OFFICER ? 'Faculty' : 'Department', [
+                    ['Students', str_replace('-', '.', $slug) . '.students', 'graduation-cap', str_replace('-', '.', $slug) . '.students*'],
                     [$teacher, str_replace('-', '.', $slug) . '.lecturers', 'user-round'],
                     ['Courses', str_replace('-', '.', $slug) . '.courses', 'book-open'],
                 ]],
+                ['Workflows', match ($slug) {
+                    Role::HOD => [
+                        ['Registration approvals', 'hod.registrations', 'list-checks', 'hod.registrations*'],
+                        ['Results review', 'hod.results', 'notebook-pen', 'hod.results*'],
+                        ['Low attendance', 'hod.attendance', 'clipboard-check', 'hod.attendance*'],
+                    ],
+                    Role::FACULTY_OFFICER => [
+                        ['Results review', 'faculty.officer.results', 'notebook-pen', 'faculty.officer.results*'],
+                        ['Faculty report', 'faculty.officer.reports', 'chart-column', 'faculty.officer.reports*'],
+                        ['Timetable', 'faculty.officer.timetable', 'calendar-range'],
+                    ],
+                    default => [
+                        ['Timetable', 'department.officer.timetable', 'calendar-range', 'department.officer.timetable*'],
+                        ['Enquiries', 'department.officer.enquiries', 'inbox', 'department.officer.enquiries*'],
+                    ],
+                }],
             ],
             default => [[null, [['Overview', 'dashboard', 'layout-dashboard'], ['Community', 'community.index', 'users']]]],
         };

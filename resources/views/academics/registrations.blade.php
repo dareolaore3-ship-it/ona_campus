@@ -10,7 +10,7 @@
 @foreach($pending as $e)
     <tr>
         <td><span class="font-medium text-ink">{{ $e->student->user->name }}</span><span class="block text-xs">{{ $e->student->student_id }} · Level {{ $e->student->year }}</span></td>
-        <td>{{ $e->course->code }} {{ $e->course->name }}</td><td class="num">{{ $e->course->credits }}</td><td>{{ $e->academic_year }} · {{ $e->semester }}</td><td class="text-xs">{{ $e->created_at->diffForHumans() }}</td>
+        <td>{{ $e->course->code }} {{ $e->course->name }}</td><td class="num">{{ $e->course->credits }}</td><td>{{ $e->academic_year }} · {{ $e->semester }}</td><td class="text-xs">{{ $e->created_at->diffForHumans() }}@if(current_institution()?->setting('registration_requires_hod_approval'))<span class="mt-1 block">@if($e->hod_approved_at)<span class="badge-success">HOD approved</span>@else<span class="badge-warning">Awaiting HOD</span>@endif</span>@endif</td>
         <td class="text-right" x-data="{ reject: false }">
             <div class="flex justify-end gap-2">
                 <form method="POST" action="{{ route('registry.registrations.approve', $e) }}">@csrf<button class="btn-primary btn-sm">Approve</button></form>

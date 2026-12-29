@@ -39,6 +39,9 @@ class InstitutionSettingsRequest extends FormRequest
         return $this->validated() + $switches + [
             'results_require_approval' => $this->boolean('results_require_approval'),
             'registration_requires_approval' => $this->boolean('registration_requires_approval'),
+            'registration_requires_hod_approval' => $this->boolean('registration_requires_hod_approval'),
+            'results_require_hod_review' => $this->boolean('results_require_hod_review'),
+            'results_require_faculty_review' => $this->boolean('results_require_faculty_review'),
             'late_counts_as_present' => $this->boolean('late_counts_as_present'),
             'admissions_open' => $this->boolean('admissions_open'),
         ];
