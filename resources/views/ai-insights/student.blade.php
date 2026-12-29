@@ -1,0 +1,3 @@
+@extends('layouts.app')
+@section('title', 'Student Insights · ' . institution_name())
+@section('content')<div class="animate-fade-in"><div class="page-header"><h1 class="page-title">Insights for {{ $student->user->name }}</h1></div><div class="space-y-4">@forelse($insights as $insight)<a href="{{ route('ai-insights.show', $insight) }}" class="card block p-5"><div class="flex justify-between"><h2 class="font-semibold">{{ $insight->title }}</h2><span class="badge-secondary">{{ ucfirst($insight->severity) }}</span></div><p class="mt-2 text-secondary-600">{{ $insight->content }}</p></a>@empty<div class="card p-8 text-center text-secondary-500">No insights available.</div>@endforelse</div><div class="mt-6">{{ $insights->links() }}</div></div>@endsection

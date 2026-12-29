@@ -1,0 +1,3 @@
+@extends('layouts.app')
+@section('title', 'Page not found · ' . institution_name())
+@section('content')<div class="flex min-h-[60vh] items-center justify-center"><div class="max-w-lg text-center"><div class="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-primary-50 text-3xl font-extrabold text-primary-700">404</div><h1 class="mt-6 font-display text-3xl font-extrabold text-slate-900">Page not found</h1><p class="mt-3 text-slate-500">The university resource you requested may have moved or is no longer available.</p><a href="{{ route('landing') }}" class="btn-primary mt-7">Return home</a></div></div>@endsection

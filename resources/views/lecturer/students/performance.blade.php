@@ -1,0 +1,3 @@
+@extends('layouts.app')
+@section('title', 'Student Performance · ' . institution_name())
+@section('content')<div class="animate-fade-in"><div class="page-header"><h1 class="page-title">{{ $student->user->name }}</h1><p class="page-subtitle">Student performance</p></div><div class="grid gap-6 md:grid-cols-2"><div class="card p-5"><h2 class="font-semibold mb-4">Published Results</h2>@forelse($results as $result)<div class="flex justify-between border-b py-2"><span>{{ $result->course->name }}</span><span>{{ $result->grade }}</span></div>@empty<p class="text-secondary-500">No published results.</p>@endforelse</div><div class="card p-5"><h2 class="font-semibold mb-4">Attendance</h2><p>{{ $attendance->count() }} records</p></div></div></div>@endsection

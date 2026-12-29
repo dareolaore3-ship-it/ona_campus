@@ -1,0 +1,3 @@
+@extends('layouts.app')
+@section('title', 'Predictions · ' . institution_name())
+@section('content')<div class="animate-fade-in"><div class="page-header"><h1 class="page-title">Student Predictions</h1></div><div class="card overflow-x-auto"><table class="data-table"><thead><tr><th>Student</th><th>Risk</th><th>Predicted GPA</th><th>Recommendations</th></tr></thead><tbody>@forelse($predictions as $prediction)<tr><td>{{ $prediction['student']->user->name }}</td><td>{{ ucfirst($prediction['risk_level']) }}</td><td>{{ number_format($prediction['predicted_gpa'], 2) }}</td><td>{{ implode('; ', $prediction['recommendations']) }}</td></tr>@empty<tr><td colspan="4" class="text-center py-8">No predictions available.</td></tr>@endforelse</tbody></table></div></div>@endsection

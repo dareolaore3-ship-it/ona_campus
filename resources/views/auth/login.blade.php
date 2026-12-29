@@ -1,0 +1,11 @@
+<x-guest-layout>
+    <div class="mb-8"><p class="text-xs font-bold uppercase tracking-[.2em] text-primary-700">{{ brand_name() }}</p><h1 class="mt-3 font-display text-3xl font-extrabold tracking-tight text-slate-900">Welcome back</h1><p class="mt-3 text-sm leading-6 text-slate-500">Sign in to continue to your university platform.</p></div>
+    <x-auth-session-status class="mb-4" :status="session('status')" />
+    <form method="POST" action="{{ route('login') }}" class="space-y-5">@csrf
+        <div><x-input-label for="identifier" :value="__('Email / Account ID')" /><x-text-input id="identifier" class="form-input mt-1 block w-full" type="text" name="identifier" :value="old('identifier', old('email'))" placeholder="Email, STU-2026-000001, STAFF-... or PAR-..." required autofocus autocomplete="username" /><x-input-error :messages="$errors->get('identifier')" class="mt-2" /></div>
+        <div x-data="{ visible: false }"><div class="flex items-center justify-between"><x-input-label for="password" :value="__('Password')" />@if(Route::has('password.request'))<a class="text-xs font-semibold text-primary-700 hover:text-primary-800" href="{{ route('password.request') }}">Forgot password?</a>@endif</div><div class="relative mt-1"><x-text-input id="password" x-ref="password" class="form-input block w-full pr-14" type="password" name="password" required autocomplete="current-password" /><button type="button" @click="visible = !visible; $refs.password.type = visible ? 'text' : 'password'" class="absolute inset-y-0 right-0 px-3 text-xs font-semibold text-slate-500 hover:text-primary-700" x-text="visible ? 'Hide' : 'Show'">Show</button></div><x-input-error :messages="$errors->get('password')" class="mt-2" /></div>
+        <label for="remember" class="flex items-center gap-2 text-sm text-slate-500"><input id="remember" type="checkbox" class="rounded border-slate-300 text-primary-700 focus:ring-primary-500" name="remember"> Remember me</label>
+        <button class="btn-primary w-full" type="submit">Sign in to portal</button>
+    </form>
+    <p class="mt-8 text-center text-sm text-slate-500">New to the platform? <a href="{{ route('register') }}" class="font-semibold text-primary-700 hover:text-primary-800">Create an account</a></p>
+</x-guest-layout>

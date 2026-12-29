@@ -1,0 +1,3 @@
+@extends('layouts.app')
+@section('title', 'Access denied · ' . institution_name())
+@section('content')<div class="flex min-h-[60vh] items-center justify-center"><div class="max-w-lg text-center"><div class="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-danger-50 text-3xl font-extrabold text-danger-600">403</div><h1 class="mt-6 font-display text-3xl font-extrabold text-slate-900">Access restricted</h1><p class="mt-3 text-slate-500">Your role does not have permission to access this university resource.</p><a href="{{ auth()->check() ? route('dashboard') : route('landing') }}" class="btn-primary mt-7">Return to workspace</a></div></div>@endsection

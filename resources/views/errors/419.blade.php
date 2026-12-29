@@ -1,0 +1,3 @@
+@extends('layouts.app')
+@section('title', 'Session expired · ' . institution_name())
+@section('content')<div class="flex min-h-[60vh] items-center justify-center"><div class="max-w-lg text-center"><div class="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-warning-50 text-3xl font-extrabold text-warning-600">419</div><h1 class="mt-6 font-display text-3xl font-extrabold text-slate-900">Session expired</h1><p class="mt-3 text-slate-500">Your secure session has ended. Refresh the page and try again.</p><a href="{{ url()->previous() }}" class="btn-primary mt-7">Try again</a></div></div>@endsection

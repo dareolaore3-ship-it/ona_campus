@@ -1,0 +1,3 @@
+@extends('layouts.app')
+@section('title', 'My Discussions · ' . institution_name())
+@section('content')<div class="animate-fade-in"><div class="page-header"><h1 class="page-title">My Discussions</h1></div><div class="space-y-4">@forelse($discussions as $discussion)<a class="card block p-5" href="{{ route('community.show', $discussion) }}"><h2 class="font-semibold">{{ $discussion->title }}</h2><p class="text-sm text-secondary-500 mt-1">{{ $discussion->comments->count() }} replies · {{ $discussion->created_at->diffForHumans() }}</p></a>@empty<div class="card p-8 text-center text-secondary-500">You have not started any discussions.</div>@endforelse</div><div class="mt-6">{{ $discussions->links() }}</div></div>@endsection

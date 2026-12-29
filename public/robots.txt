@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /parent/
+Disallow: /lecturer/
+Disallow: /community/
+Disallow: /profile
+Disallow: /ai-insights/
