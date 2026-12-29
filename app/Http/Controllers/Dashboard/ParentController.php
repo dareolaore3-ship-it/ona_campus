@@ -61,9 +61,36 @@ class ParentController extends Controller
         $report = app(\App\Services\ParentAcademicReportService::class)
             ->buildReport($parent, $student, $validated['academic_year'], $validated['semester']);
 
-        $this->logActivity('simulated_parent_academic_report_email', "Demo Mode: simulated academic report email for {$student->student_id} to {$recipient}.", 'student', $student->id, [], ['academic_year' => $validated['academic_year'], 'semester' => $validated['semester']]);
+        $mailer = app(\App\Services\Mail\ReportMailer::class);
+        $delivery = $mailer->send(auth()->user(), $recipient,
+            new \App\Mail\ParentAcademicReportMail($parent, $student, $validated['academic_year'], $validated['semester'], $report),
+            'parent_academic_report', ['student_id' => $student->id, 'academic_year' => $validated['academic_year'], 'semester' => $validated['semester']]);
+        $this->logActivity('parent_academic_report_email.' . $delivery->status, "Academic report email for {$student->student_id} to {$recipient}: {$delivery->status}.", 'student', $student->id, [], ['academic_year' => $validated['academic_year'], 'semester' => $validated['semester'], 'delivery_id' => $delivery->id]);
 
-        return back()->with('success', "Demo Mode: report prepared for {$recipient}; no email was sent.");
+        [$level, $message] = $mailer->message($delivery);
+        $back = back()->with($level, $message);
+        if ($delivery->status !== \App\Models\ReportDelivery::SENT) {
+            $back->with('report_download_url', route('parent.academic-report.pdf', $validated));
+        }
+
+        return $back;
+    }
+
+    public function downloadAcademicReport(Request $request)
+    {
+        $validated = $request->validate([
+            'student_id' => 'required|integer',
+            'academic_year' => 'required|string|max:20',
+            'semester' => 'required|in:1,2,3',
+        ]);
+        $parent = $this->getParent();
+        abort_unless($parent, 404, 'Parent profile not found.');
+        $student = $this->getApprovedChild($parent, (int) $validated['student_id']);
+        $report = app(\App\Services\ParentAcademicReportService::class)->buildReport($parent, $student, $validated['academic_year'], $validated['semester']);
+        $mail = new \App\Mail\ParentAcademicReportMail($parent, $student, $validated['academic_year'], $validated['semester'], $report);
+        $pdf = app(\App\Services\ParentAcademicReportPdfService::class)->generate($report);
+
+        return response()->streamDownload(fn () => print($pdf), $mail->pdfFilename(), ['Content-Type' => 'application/pdf']);
     }
 
     public function index()
@@ -100,6 +127,26 @@ class ParentController extends Controller
         ];
         $pendingLinks = $parent->childLinks()->where('status', 'pending')->count();
 
+        // Per-child figures from the same services the student portal uses, so both views agree.
+        $gpa = app(\App\Services\Academic\GpaCalculator::class);
+        $attendanceService = app(\App\Services\Academic\AttendanceService::class);
+        $childSummaries = $children->mapWithKeys(function ($child) use ($gpa, $attendanceService, $childrenPerformance) {
+            $legacy = collect($childrenPerformance)->first(fn ($p) => $p['student']->id === $child->id);
+            $summary = $attendanceService->summary($child);
+            $hasLegacyAttendance = \App\Models\Attendance::where('student_id', $child->id)->exists();
+            $invoices = \App\Models\Invoice::where('student_id', $child->id)->whereNull('cancelled_at')->get();
+
+            return [$child->id => [
+                'cgpa' => $gpa->cgpa($child),
+                'attendance' => $summary['percentage'] ?? ($hasLegacyAttendance ? round((float) ($legacy['attendance_rate'] ?? 0), 1) : null),
+                'courses' => (int) ($legacy['current_enrollments'] ?? 0),
+                'has_invoices' => $invoices->isNotEmpty(),
+                'balance' => $invoices->sum(fn ($i) => $i->balance()),
+                'recent_results' => $child->getRecentResults(4),
+            ]];
+        });
+        $term = $children->first() ? app(\App\Services\Academic\AcademicCalendar::class)->currentTerm($children->first()->university_id) : null;
+
         $this->logActivity('viewed_dashboard', 'Parent accessed dashboard');
 
         return view('dashboard.parent', compact(
@@ -110,7 +157,9 @@ class ParentController extends Controller
             'unreadMessages',
             'recentAnnouncements',
             'upcomingEvents'
-            , 'pendingLinks'
+            , 'pendingLinks',
+            'childSummaries',
+            'term'
         ));
     }
 
@@ -122,7 +171,7 @@ class ParentController extends Controller
 
     public function requestChildLink(Request $request)
     {
-        $validated = $request->validate(['student_id' => 'required|string|max:100']);
+        $validated = $request->validate(['student_id' => 'required|string|max:100', 'relationship' => 'nullable|in:' . implode(',', array_keys(ParentChildLink::RELATIONSHIPS))]);
         $parent = $this->getParent();
         $institution = $parent->user->university;
         if (! $institution || ! $institution->allowsParentAccess()) {
@@ -139,16 +188,30 @@ class ParentController extends Controller
         }
         $link = ParentChildLink::firstOrCreate(
             ['parent_id' => $parent->id, 'student_id' => $student->id],
-            ['status' => 'pending', 'requested_at' => now()]
+            ['status' => 'pending', 'requested_at' => now(), 'relationship' => $validated['relationship'] ?? null]
         );
-        if ($link->status === 'approved') return back()->with('success', 'This child is already connected to your account.');
+        if ($link->isActive()) return back()->with('success', 'This child is already connected to your account.');
+        if ($link->status === 'approved') return back()->with('success', 'The student has approved this request. The institution still needs to verify the relationship before records are shared.');
+        if ($institution->parent_access_policy === 'admin_verification') {
+            $link->update(['status' => 'pending', 'requested_at' => now(), 'rejected_at' => null, 'relationship' => $validated['relationship'] ?? $link->relationship]);
+            $this->notifyVerifiers($institution->id, $link);
+            return back()->with('success', 'Request sent. The institution will verify your relationship with this student before any records are shared.');
+        }
         if ($link->status === 'pending') {
             if ($link->wasRecentlyCreated) Notification::sendToUser($student->user_id, 'Parent Connection Request', 'A parent account is requesting access to your academic information.', ['type' => 'info', 'category' => 'parent_connection', 'action_url' => route('student.parent-requests'), 'action_text' => 'View Request', 'metadata' => ['link_id' => $link->id, 'status' => 'pending']]);
-            return back()->with('success', 'Connection request sent successfully. Your child must approve this request before you can access academic information.');
+            return back()->with('success', 'Request sent. The student must approve it and the institution must verify your relationship before any records are shared.');
         }
         $link->update(['status' => 'pending', 'requested_at' => now(), 'approved_at' => null, 'rejected_at' => null]);
         Notification::sendToUser($student->user_id, 'Parent Connection Request', 'A parent account is requesting access to your academic information.', ['type' => 'info', 'category' => 'parent_connection', 'action_url' => route('student.parent-requests'), 'action_text' => 'View Request', 'metadata' => ['link_id' => $link->id, 'status' => 'pending']]);
-        return back()->with('success', 'Connection request sent successfully. Your child must approve this request before you can access academic information.');
+        return back()->with('success', 'Request sent. The student must approve it and the institution must verify your relationship before any records are shared.');
+    }
+
+    /** Tell the institution's administrators that a parent relationship awaits verification. */
+    private function notifyVerifiers(int $institutionId, ParentChildLink $link): void
+    {
+        $admins = \App\Models\User::where('university_id', $institutionId)->where('is_active', true)
+            ->whereHas('role', fn ($r) => $r->whereIn('slug', [\App\Models\Role::UNIVERSITY_ADMIN, \App\Models\Role::REGISTRAR]))->pluck('id');
+        app(\App\Services\Notifications\Notifier::class)->sendMany($admins, 'parent_connection', 'Parent relationship to verify', 'A parent has asked to be linked to a student. Verify the relationship before records are shared.', ['url' => route('universityadmin.parent-connections'), 'dedupe_key' => "parent-link-verify:{$link->id}:" . $link->requested_at?->timestamp]);
     }
 
     public function cancelChildLink(ParentChildLink $link)
@@ -170,8 +233,23 @@ class ParentController extends Controller
         $recentResults = $student->getRecentResults(10);
         $gradeDistribution = $student->getGradeDistribution();
         $performanceTrend = $student->getPerformanceTrend();
-        $paymentSummary = $student->getPaymentSummary();
         $currentGPA = $student->getCurrentGPA();
+        $performance = app(\App\Services\AcademicPerformanceService::class)->analyze($student);
+
+        // Fees come from the institution's invoices (the current billing module), in its own currency.
+        $invoices = \App\Models\Invoice::withoutGlobalScope('institution')
+            ->where('student_id', $student->id)
+            ->whereNull('cancelled_at')
+            ->latest()
+            ->get();
+        $feeSummary = [
+            'billed' => (float) $invoices->sum('total'),
+            'paid' => (float) $invoices->sum('amount_paid'),
+            'outstanding' => (float) $invoices->sum(fn ($invoice) => $invoice->balance()),
+            'overdue' => $invoices->filter->isOverdue()->count(),
+            'open' => $invoices->filter(fn ($invoice) => $invoice->balance() > 0)->values(),
+        ];
+        $currency = strtoupper($student->university?->setting('currency') ?? 'NGN');
 
         return view('parent.child-performance', compact(
             'student',
@@ -179,8 +257,10 @@ class ParentController extends Controller
             'recentResults',
             'gradeDistribution',
             'performanceTrend',
-            'paymentSummary',
-            'currentGPA'
+            'currentGPA',
+            'performance',
+            'feeSummary',
+            'currency'
         ));
     }
 
@@ -252,13 +332,15 @@ class ParentController extends Controller
             }
         }
 
-        $paymentQuery = \App\Models\Payment::whereIn('student_id', $selectedChild ? [$selectedChild->id] : $children->pluck('id'));
-        $payments = (clone $paymentQuery)
-            ->with(['student.user'])
+        // Single fee ledger: invoices (including fees imported from the old recorded-payments ledger).
+        $ledger = app(\App\Services\Finance\FeeLedger::class);
+        $invoiceQuery = $ledger->invoicesFor($selectedChild ? [$selectedChild->id] : $children->pluck('id'))->withoutGlobalScope('institution');
+        $payments = (clone $invoiceQuery)
+            ->with(['student.user', 'items', 'payments'])
             ->latest()
             ->paginate(20);
 
-        $summary = app(\App\Services\PaymentCalculationService::class)->summarize($paymentQuery->get());
+        $summary = $ledger->summarize($invoiceQuery->get());
 
         return view('parent.fee-tracking', compact('payments', 'summary', 'children', 'selectedChild'));
     }

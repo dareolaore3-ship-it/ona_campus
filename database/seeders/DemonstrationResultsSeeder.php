@@ -11,8 +11,12 @@ use Illuminate\Database\Seeder;
 
 class DemonstrationResultsSeeder extends Seeder
 {
+    use \Database\Seeders\Concerns\RefusesProduction;
+
     public function run(): void
     {
+        $this->refuseInProduction();
+
         $primary = Student::where('student_id', 'STU-2024-001')->firstOrFail();
         $students = Student::where('university_id', $primary->university_id)
             ->whereKeyNot($primary->id)
@@ -70,6 +74,9 @@ class DemonstrationResultsSeeder extends Seeder
 
         $createResult = function (Student $student, Course $course, string $semester, string $academicYear, array $scores, string $reference, string $status = 'published') use ($enroll): void {
             $enroll($student, $course, $semester, $academicYear);
+            // Gradebook fields only (CA 40 / exam 60), from the same synthetic score profile.
+            $average = round(array_sum($scores) / count($scores), 2);
+            $scores = ['ca_score' => round($average * 0.4, 2), 'exam_score' => round($average - round($average * 0.4, 2), 2), 'approval_stage' => $status === 'published' ? 'published' : 'draft'];
             $result = Result::where(['student_id' => $student->id, 'course_id' => $course->id, 'semester' => $semester, 'academic_year' => $academicYear])->first();
             if (!$result) {
                 $result = Result::create(array_merge(['student_id' => $student->id, 'course_id' => $course->id, 'semester' => $semester, 'academic_year' => $academicYear], $scores, [

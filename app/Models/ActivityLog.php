@@ -12,6 +12,7 @@ class ActivityLog extends Model
 
     protected $fillable = [
         'user_id',
+        'university_id',
         'action',
         'entity_type',
         'entity_id',
@@ -89,6 +90,8 @@ class ActivityLog extends Model
         return self::create(array_merge([
             'action' => $action,
             'description' => $description,
+            'user_id' => auth()->id(),
+            'university_id' => auth()->user()?->university_id,
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
             'severity' => 'info',

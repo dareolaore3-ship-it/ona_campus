@@ -16,8 +16,12 @@ use RuntimeException;
  */
 final class TargetedDemoSeeder extends Seeder
 {
+    use \Database\Seeders\Concerns\RefusesProduction;
+
     public function run(): void
     {
+        $this->refuseInProduction();
+
         $password = (string) env('DEMO_SEED_PASSWORD');
         if (strlen($password) < 12) {
             throw new RuntimeException('DEMO_SEED_PASSWORD must be set and contain at least 12 characters.');
@@ -58,7 +62,7 @@ final class TargetedDemoSeeder extends Seeder
 
             foreach (array_slice($students, 0, 2) as $student) {
                 if (!DB::table('parent_child_links')->where(['parent_id' => $parent->id, 'student_id' => $student->id])->exists()) {
-                    DB::table('parent_child_links')->insert(['parent_id' => $parent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'rejected_at' => null, 'created_at' => now(), 'updated_at' => now()]);
+                    DB::table('parent_child_links')->insert(['parent_id' => $parent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now(), 'rejected_at' => null, 'created_at' => now(), 'updated_at' => now()]);
                 }
             }
 

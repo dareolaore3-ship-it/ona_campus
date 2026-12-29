@@ -1,58 +1,61 @@
 @extends('layouts.app')
 @section('title', 'Lecturers · ' . institution_name())
+@php $filtered = collect(request()->only(['search', 'department']))->filter()->isNotEmpty(); @endphp
 @section('content')
-<div class="animate-fade-in space-y-6">
-    <div class="page-header"><div><p class="eyebrow">ACADEMIC DIRECTORY</p><h1 class="page-title">Lecturer directory</h1><p class="page-subtitle">Review teaching staff and their departmental records.</p></div><a href="#create-lecturer" class="btn-primary btn-sm self-start">Add lecturer</a></div>
-    <div class="card overflow-hidden">
-        <div class="border-b border-border bg-surface-muted/60 p-5"><x-section-heading title="Find a lecturer" description="Search by name, email, or department." />
-            <form method="GET" class="flex flex-wrap items-center gap-4">
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search name or email" aria-label="Search lecturers" class="form-input min-w-[220px] flex-1">
-                <select name="department" class="form-input w-auto"><option value="">All Departments</option>@foreach($departments as $d)<option value="{{ $d->id }}" {{ request('department') == $d->id ? 'selected' : '' }}>{{ $d->name }}</option>@endforeach</select>
-                <button type="submit" class="btn-primary btn-sm">Apply filters</button>
-            </form>
-        </div>
-        <div class="overflow-x-auto">
+<div class="space-y-6">
+    <x-page-header eyebrow="People" title="Lecturers" :subtitle="number_format($lecturers->total()) . ' ' . \Illuminate\Support\Str::plural('lecturer', $lecturers->total()) . ($filtered ? ' match these filters' : ' on record')">
+        <a href="#create-lecturer" class="btn-primary"><x-icon name="user-plus" class="h-4 w-4" /> Add lecturer</a>
+    </x-page-header>
+
+    <form method="GET" class="grid gap-3 sm:grid-cols-[1.4fr_1fr_auto] sm:items-end" role="search" aria-label="Filter lecturers">
+        <div><label for="search" class="form-label">Search</label><input id="search" type="search" name="search" value="{{ request('search') }}" placeholder="Name or email" class="form-input"></div>
+        <div><label for="department" class="form-label">Department</label><select id="department" name="department" class="form-input"><option value="">All departments</option>@foreach($departments as $d)<option value="{{ $d->id }}" @selected(request('department') == $d->id)>{{ $d->name }}</option>@endforeach</select></div>
+        <div class="flex gap-2"><button type="submit" class="btn-secondary"><x-icon name="filter" class="h-4 w-4" /> Filter</button>@if($filtered)<a href="{{ route('universityadmin.lecturers') }}" class="btn-ghost">Clear</a>@endif</div>
+    </form>
+
+    @if($lecturers->isEmpty())
+        <div class="card"><div class="card-body"><x-empty :title="$filtered ? 'No lecturers match these filters' : 'No lecturers yet'" icon="users">{{ $filtered ? 'Try another name or clear the filters.' : 'Add your first lecturer below, then allocate courses to them.' }}</x-empty></div></div>
+    @else
+        <div class="table-wrap">
             <table class="data-table">
-                <thead><tr><th>Lecturer</th><th>Employee ID</th><th>Department</th><th>Specialization</th><th>Status</th></tr></thead>
+                <caption class="sr-only">Lecturers</caption>
+                <thead><tr><th scope="col">Lecturer</th><th scope="col">Staff ID</th><th scope="col">Department</th><th scope="col">Specialisation</th><th scope="col">Status</th></tr></thead>
                 <tbody>
-                    @forelse($lecturers as $lecturer)
+                    @foreach($lecturers as $lecturer)
                         <tr>
-                            <td>
-                                <div class="flex items-center gap-3">
-                                    <img src="{{ $lecturer->user->getAvatarUrl() }}" alt="" class="w-8 h-8 rounded-full object-cover">
-                                    <div><p class="text-sm font-medium text-secondary-800">{{ $lecturer->user->name }}</p><p class="text-xs text-secondary-400">{{ $lecturer->user->email }}</p></div>
-                                </div>
-                            </td>
-                            <td class="text-sm font-mono">{{ $lecturer->employee_id }}</td>
-                            <td class="text-sm">{{ $lecturer->department?->name ?? 'N/A' }}</td>
-                            <td class="text-sm">{{ $lecturer->specialization ?? 'N/A' }}</td>
-                            <td><span class="badge-{{ $lecturer->status == 'active' ? 'success' : 'warning' }}">{{ ucfirst($lecturer->status) }}</span></td>
+                            <td><span class="font-medium text-ink">{{ $lecturer->user?->name }}</span><span class="block text-xs text-ink-muted">{{ $lecturer->user?->email }}</span></td>
+                            <td class="whitespace-nowrap font-mono text-xs">{{ $lecturer->employee_id }}</td>
+                            <td>{{ $lecturer->department?->name ?? '—' }}</td>
+                            <td>{{ $lecturer->specialization ?: '—' }}</td>
+                            <td><x-status-badge :status="$lecturer->status ?? 'active'" /></td>
                         </tr>
-                    @empty
-                        <tr><td colspan="5" class="p-0"><x-campus-empty-state title="No lecturers found" description="Try another search or department filter." icon="users" /></td></tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
         </div>
-        <div class="p-4">{{ $lecturers->links() }}</div>
-    </div>
-    <div id="create-lecturer" class="card p-6">
-        <x-section-heading title="Create a lecturer record" description="Employee ID is generated automatically after submission." />
-        <form method="POST" action="{{ route('universityadmin.lecturers.store') }}" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {{ $lecturers->links() }}
+    @endif
+
+    <section id="create-lecturer" class="card scroll-mt-24" aria-labelledby="create-lecturer-h">
+        <div class="card-header"><h2 id="create-lecturer-h" class="card-title">Add a lecturer</h2><span class="text-xs text-ink-muted">The staff ID is generated on save</span></div>
+        <form method="POST" action="{{ route('universityadmin.lecturers.store') }}" class="card-body space-y-5">
             @csrf
-            <input name="name" value="{{ old('name') }}" class="form-input" placeholder="Full name" required>
-            <input name="email" type="email" value="{{ old('email') }}" class="form-input" placeholder="Email address" required>
-            <input name="phone" value="{{ old('phone') }}" class="form-input" placeholder="Phone">
-            <select name="department_id" class="form-input" required><option value="">Department</option>@foreach($departments as $department)<option value="{{ $department->id }}" @selected(old('department_id') == $department->id)>{{ $department->name }}</option>@endforeach</select>
-            <input name="password" type="password" class="form-input" placeholder="Temporary password" required>
-            <input name="password_confirmation" type="password" class="form-input" placeholder="Confirm password" required>
-            <select name="employment_type" class="form-input" required><option value="full_time">Full time</option><option value="part_time">Part time</option><option value="visiting">Visiting</option><option value="contract">Contract</option></select>
-            <input name="joining_date" type="date" value="{{ old('joining_date') }}" class="form-input">
-            <input name="qualification" value="{{ old('qualification') }}" class="form-input" placeholder="Qualification">
-            <input name="specialization" value="{{ old('specialization') }}" class="form-input" placeholder="Specialization">
-            <button class="btn-primary md:col-span-2" type="submit">Create Lecturer</button>
+            @if($errors->any())<div class="alert-danger" role="alert"><x-icon name="circle-alert" class="h-5 w-5 shrink-0" /><span>The lecturer was not created. Check the fields below.</span></div>@endif
+            <div class="field-grid lg:grid-cols-3">
+                <div><label class="form-label" for="l-name">Full name</label><x-text-input id="l-name" name="name" :value="old('name')" required autocomplete="off" /><x-input-error :messages="$errors->get('name')" /></div>
+                <div><label class="form-label" for="l-email">Email</label><x-text-input id="l-email" type="email" name="email" :value="old('email')" required autocomplete="off" /><x-input-error :messages="$errors->get('email')" /></div>
+                <div><label class="form-label" for="l-phone">Phone <span class="font-normal text-ink-muted">(optional)</span></label><x-text-input id="l-phone" type="tel" name="phone" :value="old('phone')" /><x-input-error :messages="$errors->get('phone')" /></div>
+                <div><label class="form-label" for="l-dept">Department</label><select id="l-dept" name="department_id" class="form-input" required><option value="">Choose…</option>@foreach($departments as $department)<option value="{{ $department->id }}" @selected(old('department_id') == $department->id)>{{ $department->name }}</option>@endforeach</select><x-input-error :messages="$errors->get('department_id')" /></div>
+                <div><label class="form-label" for="l-type">Employment type</label><select id="l-type" name="employment_type" class="form-input" required>@foreach(['full_time' => 'Full time', 'part_time' => 'Part time', 'visiting' => 'Visiting', 'contract' => 'Contract'] as $v => $l)<option value="{{ $v }}" @selected(old('employment_type', 'full_time') === $v)>{{ $l }}</option>@endforeach</select><x-input-error :messages="$errors->get('employment_type')" /></div>
+                <div><label class="form-label" for="l-join">Joining date <span class="font-normal text-ink-muted">(optional)</span></label><x-text-input id="l-join" type="date" name="joining_date" :value="old('joining_date')" /><x-input-error :messages="$errors->get('joining_date')" /></div>
+                <div><label class="form-label" for="l-qual">Qualification <span class="font-normal text-ink-muted">(optional)</span></label><x-text-input id="l-qual" name="qualification" :value="old('qualification')" placeholder="e.g. PhD Computer Science" /></div>
+                <div><label class="form-label" for="l-spec">Specialisation <span class="font-normal text-ink-muted">(optional)</span></label><x-text-input id="l-spec" name="specialization" :value="old('specialization')" /></div>
+                <div class="hidden lg:block" aria-hidden="true"></div>
+                <div><label class="form-label" for="l-pw">Temporary password</label><x-text-input id="l-pw" type="password" name="password" required autocomplete="new-password" minlength="8" /><x-input-error :messages="$errors->get('password')" /></div>
+                <div><label class="form-label" for="l-pw2">Confirm password</label><x-text-input id="l-pw2" type="password" name="password_confirmation" required autocomplete="new-password" /></div>
+            </div>
+            <button class="btn-primary" type="submit">Create lecturer</button>
         </form>
-        @if($errors->any())<div class="mt-4 text-sm text-danger-600">{{ $errors->first() }}</div>@endif
-    </div>
+    </section>
 </div>
 @endsection

@@ -1,7 +1,41 @@
 @extends('layouts.app')
-@section('title', 'Payments · ' . institution_name())
+@section('title', 'Payment history · ' . institution_name())
 @section('content')
-<div class="animate-fade-in"><div class="page-header"><h1 class="page-title">Fees & Payments</h1><p class="page-subtitle">Recorded university fee obligations and payments. No online gateway transaction is processed here.</p></div>
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6"><div class="stat-card"><p class="text-sm text-secondary-500">Total Fees</p><p class="text-lg font-bold mt-1">₦{{ number_format($summary['total_due'], 2) }}</p></div><div class="stat-card"><p class="text-sm text-secondary-500">Amount Paid</p><p class="text-lg font-bold text-success-600 mt-1">₦{{ number_format($summary['total_paid'], 2) }}</p></div><div class="stat-card"><p class="text-sm text-secondary-500">Outstanding Balance</p><p class="text-lg font-bold text-warning-600 mt-1">₦{{ number_format($summary['balance'], 2) }}</p></div><div class="stat-card"><p class="text-sm text-secondary-500">Overdue Records</p><p class="text-lg font-bold text-danger-600 mt-1">{{ $summary['overdue_count'] }}</p></div></div>
-<div class="card overflow-x-auto"><table class="data-table"><thead><tr><th>Reference</th><th>Session</th><th>Semester</th><th>Fee Type</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Status</th><th>Paid Date</th></tr></thead><tbody>@forelse($payments as $payment)<tr><td class="font-mono text-sm">{{ $payment->reference_number ?? $payment->transaction_id }}</td><td>{{ $payment->academic_year ?? 'N/A' }}</td><td>{{ $payment->semester ?? 'N/A' }}</td><td class="capitalize">{{ $payment->type }}</td><td>₦{{ number_format($payment->amount, 2) }}</td><td>₦{{ number_format($payment->paid_amount, 2) }}</td><td>₦{{ number_format($payment->balance, 2) }}</td><td><span class="badge-{{ $payment->getStatusColor() }}">{{ $payment->getStatusLabel() }}</span></td><td>{{ $payment->paid_date?->format('M d, Y') ?? 'N/A' }}</td></tr>@empty<tr><td colspan="9" class="py-8 text-center text-secondary-400">No fee records are available for this academic session.</td></tr>@endforelse</tbody></table><div class="p-4">{{ $payments->links() }}</div></div></div>
+<div class="space-y-6">
+    <x-page-header eyebrow="Money" title="Payment history" subtitle="Every fee invoiced to you and what the bursary has verified against it. Nothing is charged on this page.">
+        <a href="{{ route('student.fees') }}" class="btn-primary"><x-icon name="receipt" class="h-4 w-4" /> Invoices &amp; pay</a>
+    </x-page-header>
+
+    <section aria-label="Summary" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <x-stat label="Billed" :value="money_exact($summary['total_due'])" icon="receipt" />
+        <x-stat label="Paid" :value="money_exact($summary['total_paid'])" icon="wallet" />
+        <x-stat label="Balance" :value="money_exact($summary['balance'])" icon="hourglass" tone="accent" />
+        <x-stat label="Overdue items" :value="number_format($summary['overdue_count'])" icon="triangle-alert" />
+    </section>
+
+    @if($payments->isEmpty())
+        <x-empty title="No fee records are available for this academic session." icon="receipt">Invoices issued to you are on the <a href="{{ route('student.fees') }}" class="link">Fees</a> page.</x-empty>
+    @else
+        <div class="table-wrap">
+            <table class="data-table">
+                <caption class="sr-only">Recorded fees and payments</caption>
+                <thead><tr><th scope="col">Fee</th><th scope="col">Reference</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Balance</th><th scope="col">Status</th><th scope="col">Paid on</th></tr></thead>
+                <tbody>
+                    @foreach($payments as $invoice)
+                        <tr>
+                            <td><span class="font-medium text-ink">{{ $invoice->label() }}</span><span class="block text-xs text-ink-muted">{{ $invoice->academic_year ?? 'No session' }}@if($invoice->semester) · Semester {{ $invoice->semester }}@endif</span></td>
+                            <td class="whitespace-nowrap font-mono text-xs">{{ $invoice->referenceLabel() }}</td>
+                            <td class="num">{{ money_exact($invoice->total) }}</td>
+                            <td class="num">{{ money_exact($invoice->amount_paid) }}</td>
+                            <td class="num font-medium text-ink">{{ money_exact($invoice->balance()) }}</td>
+                            <td><span class="badge-{{ $invoice->statusTone() }}">{{ $invoice->statusLabel() }}</span></td>
+                            <td class="whitespace-nowrap">{{ $invoice->lastPaidOn()?->format('j M Y') ?? '—' }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        {{ $payments->links() }}
+    @endif
+</div>
 @endsection

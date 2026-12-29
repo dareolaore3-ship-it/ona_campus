@@ -61,6 +61,8 @@ class SuperAdminController extends Controller
             ->get();
 
         $systemHealth = $this->getSystemHealth();
+        $newEnquiries = \App\Models\Enquiry::withoutGlobalScopes()->whereNull('university_id')->where('status', 'new')->count();
+        $suspendedUniversities = University::where('status', 'suspended')->count();
 
         auth()->user()?->logActivity('viewed_dashboard', 'Super Admin accessed dashboard');
 
@@ -72,7 +74,9 @@ class SuperAdminController extends Controller
             'roleDistribution',
             'recentAnnouncements',
             'aiInsights',
-            'systemHealth'
+            'systemHealth',
+            'newEnquiries',
+            'suspendedUniversities'
         ));
     }
 
@@ -100,8 +104,9 @@ class SuperAdminController extends Controller
 
     public function createUniversity()
     {
-        $admins = User::byRole('university-admin')->active()->get();
-        return view('admin.universities.create', compact('admins'));
+        $admins = User::byRole('university-admin')->active()->whereNull('university_id')->orderBy('name')->get();
+        $university = new University();
+        return view('admin.universities.create', compact('admins', 'university'));
     }
 
     public function storeUniversity(Request $request)
@@ -136,7 +141,10 @@ class SuperAdminController extends Controller
 
     public function editUniversity(University $university)
     {
-        $admins = User::byRole('university-admin')->active()->get();
+        // Only administrators who are free or already belong here can be assigned (the update rule enforces this too).
+        $admins = User::byRole('university-admin')->active()
+            ->where(fn ($q) => $q->whereNull('university_id')->orWhere('university_id', $university->id))
+            ->orderBy('name')->get();
         return view('admin.universities.edit', compact('university', 'admins'));
     }
 
@@ -185,7 +193,7 @@ class SuperAdminController extends Controller
 
     public function users(Request $request)
     {
-        $query = User::with('role')->latest();
+        $query = User::with(['role', 'university'])->latest();
 
         if ($request->filled('search')) {
             $search = $request->search;

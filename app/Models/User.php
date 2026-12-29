@@ -21,6 +21,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'role_id',
         'university_id',
         'department_id',
+        'faculty_id',
         'name',
         'email',
         'password',
@@ -157,6 +158,8 @@ class User extends Authenticatable implements MustVerifyEmail
             Role::FACULTY_OFFICER => 'faculty.officer.dashboard',
             Role::DEPARTMENT_OFFICER => 'department.officer.dashboard',
             Role::COMMUNITY_USER => 'community.dashboard',
+            Role::BURSAR => 'finance.index',
+            Role::REGISTRAR => 'registry.dashboard',
             default => 'dashboard',
         };
     }

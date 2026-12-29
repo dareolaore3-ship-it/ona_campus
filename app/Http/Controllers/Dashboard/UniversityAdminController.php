@@ -10,7 +10,8 @@ use App\Models\Lecturer;
 use App\Models\ParentModel;
 use App\Models\ParentChildLink;
 use App\Models\Attendance;
-use App\Models\Payment;
+use App\Models\Invoice;
+use App\Services\Finance\FeeLedger;
 use App\Models\Announcement;
 use App\Models\Notification;
 use App\Models\User;
@@ -44,12 +45,8 @@ class UniversityAdminController extends Controller
             'today_attendance' => Attendance::whereHas('student', function ($q) use ($universityId) {
                 $q->where('university_id', $universityId);
             })->today()->count(),
-            'pending_payments' => Payment::whereHas('student', function ($q) use ($universityId) {
-                $q->where('university_id', $universityId);
-            })->where('status', 'pending')->count(),
-            'overdue_payments' => Payment::whereHas('student', function ($q) use ($universityId) {
-                $q->where('university_id', $universityId);
-            })->where('status', 'overdue')->count(),
+            'pending_payments' => Invoice::withoutGlobalScope('institution')->where('university_id', $universityId)->whereNull('cancelled_at')->where('status', 'unpaid')->count(),
+            'overdue_payments' => Invoice::withoutGlobalScope('institution')->where('university_id', $universityId)->whereNull('cancelled_at')->whereIn('status', ['unpaid', 'partial'])->whereNotNull('due_date')->where('due_date', '<', now()->toDateString())->count(),
         ];
 
         $recentStudents = Student::with('user')
@@ -87,6 +84,17 @@ class UniversityAdminController extends Controller
             ->limit(5)
             ->get();
 
+        $calendar = app(\App\Services\Academic\AcademicCalendar::class);
+        $term = $calendar->currentTerm($universityId);
+        $registrationOpen = $calendar->registrationOpen($universityId);
+        $queues = [
+            'registrations' => Enrollment::where('status', 'pending')->whereHas('course', fn ($q) => $q->where('university_id', $universityId))->count(),
+            'results' => \App\Models\Result::where('status', 'draft')->where('approval_stage', 'submitted')->whereHas('course', fn ($q) => $q->where('university_id', $universityId))->count(),
+            'applications' => \App\Models\AdmissionApplication::where('university_id', $universityId)->whereIn('status', ['submitted', 'under_review'])->count(),
+            'payments' => \App\Models\FeePayment::where('university_id', $universityId)->where('status', 'pending')->count(),
+        ];
+        $hasGradingScale = \App\Models\GradingScale::where('university_id', $universityId)->exists();
+
         $this->logActivity('viewed_dashboard', 'University Admin accessed dashboard');
 
         return view('dashboard.university-admin', compact(
@@ -95,7 +103,11 @@ class UniversityAdminController extends Controller
             'recentAttendance',
             'departmentStats',
             'monthlyEnrollments',
-            'recentAnnouncements'
+            'recentAnnouncements',
+            'term',
+            'registrationOpen',
+            'queues',
+            'hasGradingScale'
         ));
     }
 
@@ -117,10 +129,11 @@ class UniversityAdminController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->whereHas('user', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
-            });
+            $query->where(fn ($outer) => $outer->where('student_id', 'like', "%{$search}%")
+                ->orWhereHas('user', function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                      ->orWhere('email', 'like', "%{$search}%");
+                }));
         }
 
         if ($request->filled('department')) {
@@ -298,7 +311,7 @@ class UniversityAdminController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'code' => ['required', 'string', 'max:50', Rule::unique('courses', 'code')->where(fn ($query) => $query->where('university_id', $this->getUniversityId()))],
+            'code' => ['required', 'string', 'max:50', Rule::unique('departments', 'code')->where(fn ($query) => $query->where('university_id', $this->getUniversityId()))],
             'description' => 'nullable|string',
             'head_name' => 'nullable|string|max:255',
         ]);
@@ -328,8 +341,9 @@ class UniversityAdminController extends Controller
         $courses = $query->latest()->paginate(20)->withQueryString();
         $departments = Department::where('university_id', $universityId)->active()->get();
         $lecturers = Lecturer::where('university_id', $universityId)->active()->get();
+        $programmes = \App\Models\Programme::where('university_id', $universityId)->orderBy('name')->get();
 
-        return view('admin.courses.index', compact('courses', 'departments', 'lecturers'));
+        return view('admin.courses.index', compact('courses', 'departments', 'lecturers', 'programmes'));
     }
 
     public function storeCourse(Request $request)
@@ -347,6 +361,7 @@ class UniversityAdminController extends Controller
             'type' => 'required|in:core,elective,practical,theory',
             'hours_per_week' => 'required|integer|min:1|max:40',
             'max_students' => 'nullable|integer|min:1',
+            'programme_id' => ['nullable', 'integer', Rule::exists('programmes', 'id')->where('university_id', $this->getUniversityId())],
         ]);
 
         abort_unless(Department::whereKey($validated['department_id'])->where('university_id', $this->getUniversityId())->exists(), 422);
@@ -424,34 +439,16 @@ class UniversityAdminController extends Controller
         return view('admin.attendance.index', compact('attendance', 'courses', 'stats'));
     }
 
-    public function paymentOverview(Request $request)
+    public function paymentOverview(Request $request, FeeLedger $ledger)
     {
         $universityId = $this->getUniversityId();
-        $query = Payment::with(['student.user'])
-            ->whereHas('student', function ($q) use ($universityId) {
-                $q->where('university_id', $universityId);
-            });
+        // Single fee ledger: every invoice, including fees recorded here and those imported from the old ledger.
+        $query = Invoice::withoutGlobalScope('institution')->with(['student.user', 'items', 'payments'])
+            ->where('university_id', $universityId)->whereNull('cancelled_at');
+        $ledger->filter($query, $request->only(['status', 'type', 'student_id', 'academic_year']));
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
-        }
-        if ($request->filled('student_id')) $query->where('student_id', $request->student_id);
-        if ($request->filled('academic_year')) $query->where('academic_year', $request->academic_year);
-
-        $payments = $query->latest()->paginate(20)->withQueryString();
-
-        $allPayments = (clone $query)->get();
-        $calculation = app(\App\Services\PaymentCalculationService::class)->summarize($allPayments);
-        $summary = [
-            'total_due' => $calculation['total_due'],
-            'total_paid' => $calculation['total_paid'],
-            'total_pending' => $allPayments->filter(fn ($payment) => $payment->calculation()['status'] === 'pending')->sum(fn ($payment) => $payment->calculation()['balance']),
-            'total_overdue' => $allPayments->filter(fn ($payment) => $payment->isOverdue())->sum(fn ($payment) => $payment->calculation()['balance']),
-        ];
+        $payments = (clone $query)->latest()->paginate(20)->withQueryString();
+        $summary = $ledger->summarize((clone $query)->get());
 
         $students = Student::with('user')->where('university_id', $universityId)->whereHas('user', fn ($q) => $q->where('is_active', true))->orderBy('student_id')->get();
         return view('admin.payments.index', compact('payments', 'summary', 'students'));
@@ -464,7 +461,7 @@ class UniversityAdminController extends Controller
         return view('admin.payments.create', compact('students'));
     }
 
-    public function storePayment(Request $request)
+    public function storePayment(Request $request, FeeLedger $ledger)
     {
         $validated = $request->validate([
             'student_id' => 'required|exists:students,id',
@@ -473,7 +470,7 @@ class UniversityAdminController extends Controller
             'type' => 'required|in:tuition,hostel,library,exam,miscellaneous,scholarship,refund',
             'amount' => 'required|numeric|min:0.01',
             'paid_amount' => 'required|numeric|min:0',
-            'reference_number' => 'nullable|string|max:100|unique:payments,reference_number',
+            'reference_number' => 'nullable|string|max:40',
             'paid_date' => 'nullable|date',
             'payment_method' => 'nullable|string|max:100',
             'due_date' => 'nullable|date',
@@ -497,34 +494,10 @@ class UniversityAdminController extends Controller
         if ((float) $validated['paid_amount'] > (float) $validated['amount']) {
             return back()->withErrors(['paid_amount' => 'Amount paid cannot exceed the fee amount.'])->withInput();
         }
-        $amount = (float) $validated['amount'];
-        $paid = (float) $validated['paid_amount'];
-        $calculation = app(\App\Services\PaymentCalculationService::class)->calculate($amount, $paid, $validated['due_date'] ?? null);
-        $reference = $validated['reference_number'] ?? $this->nextPaymentReference();
 
-        Payment::create([
-            'student_id' => $student->id, 'transaction_id' => $this->nextTransactionId(),
-            'reference_number' => $reference, 'type' => $validated['type'], 'amount' => $amount,
-            'paid_amount' => $paid, 'balance' => $calculation['balance'], 'status' => $calculation['status'],
-            'semester' => $validated['semester'], 'academic_year' => $validated['academic_year'],
-            'paid_date' => $validated['paid_date'] ?? ($paid > 0 ? now()->toDateString() : null),
-            'due_date' => $validated['due_date'] ?? null, 'payment_method' => $validated['payment_method'] ?? null,
-            'description' => $validated['description'] ?? 'Recorded Payment',
-        ]);
+        $ledger->recordManual($student, $validated, auth()->user());
+
         return $this->success('Recorded payment saved successfully.', 'universityadmin.payments');
-    }
-
-    private function nextPaymentReference(): string
-    {
-        $year = now()->year; $number = Payment::where('reference_number', 'like', "PAY-{$year}-%")->count() + 1;
-        do { $reference = sprintf('PAY-%d-%06d', $year, $number++); } while (Payment::where('reference_number', $reference)->exists());
-        return $reference;
-    }
-
-    private function nextTransactionId(): string
-    {
-        do { $transaction = 'REC-' . strtoupper(substr((string) Str::uuid(), 0, 12)); } while (Payment::where('transaction_id', $transaction)->exists());
-        return $transaction;
     }
 
     public function announcements(Request $request)
@@ -559,6 +532,8 @@ class UniversityAdminController extends Controller
             'user_id' => auth()->id(),
             'university_id' => $this->getUniversityId(),
             'is_featured' => $request->boolean('is_featured', false),
+            // Public news only when explicitly chosen and addressed to everyone.
+            'is_public' => $request->boolean('is_public') && $validated['target_audience'] === 'all',
         ]);
 
         if ($validated['status'] === 'published') {
@@ -631,65 +606,7 @@ class UniversityAdminController extends Controller
         return $this->success('Lecturer assigned successfully.');
     }
 
-    public function timetable()
-    {
-        $universityId = $this->getUniversityId();
-        $timetables = Timetable::with(['course', 'lecturer.user', 'department'])
-            ->whereHas('course', fn ($query) => $query->where('university_id', $universityId))
-            ->latest()->paginate(20);
-        $courses = Course::where('university_id', $universityId)->whereNotNull('lecturer_id')->get();
-        return view('admin.timetable.index', compact('timetables', 'courses'));
-    }
-
-    public function storeTimetable(Request $request)
-    {
-        $data = $this->validateTimetable($request);
-        $this->ensureTimetableHasNoConflict($data);
-        Timetable::create($data);
-        return $this->success('Timetable entry created successfully.', 'universityadmin.timetable');
-    }
-
-    public function updateTimetable(Request $request, Timetable $timetable)
-    {
-        if ($timetable->course->university_id !== $this->getUniversityId()) abort(403);
-        $data = $this->validateTimetable($request);
-        $this->ensureTimetableHasNoConflict($data, $timetable->id);
-        $timetable->update($data);
-        return $this->success('Timetable entry updated successfully.', 'universityadmin.timetable');
-    }
-
-    public function destroyTimetable(Timetable $timetable)
-    {
-        if ($timetable->course->university_id !== $this->getUniversityId()) abort(403);
-        $timetable->delete();
-        return $this->success('Timetable entry deleted successfully.', 'universityadmin.timetable');
-    }
-
-    private function validateTimetable(Request $request): array
-    {
-        $data = $request->validate([
-            'course_id' => 'required|exists:courses,id', 'day' => 'required|in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday',
-            'start_time' => 'required|date_format:H:i', 'end_time' => 'required|date_format:H:i|after:start_time',
-            'venue' => 'required|string|max:255', 'academic_year' => ['required', 'regex:/^\d{4}-\d{4}$/'],
-        ]);
-        $course = Course::whereKey($data['course_id'])->where('university_id', $this->getUniversityId())->firstOrFail();
-        if ($course->academic_year !== null && $course->academic_year !== $data['academic_year']) {
-            abort(422, 'The timetable academic session must match the course.');
-        }
-        return $data + ['lecturer_id' => $course->lecturer_id, 'department_id' => $course->department_id, 'year' => $course->year, 'semester' => $course->semester];
-    }
-
-    private function ensureTimetableHasNoConflict(array $data, ?int $ignoreId = null): void
-    {
-        $query = Timetable::where('day', $data['day'])->where('academic_year', $data['academic_year'])
-            ->where(function ($query) use ($data) {
-                $query->where('start_time', '<', $data['end_time'])->where('end_time', '>', $data['start_time']);
-            });
-        if ($ignoreId) $query->whereKeyNot($ignoreId);
-        if ($query->where(function ($query) use ($data) {
-            $query->where('course_id', $data['course_id'])->orWhere('lecturer_id', $data['lecturer_id'])->orWhere('venue', $data['venue']);
-        })->exists()) abort(422, 'This timetable entry conflicts with an existing course, lecturer, or venue.');
-    }
+    // Timetable management moved to App\Http\Controllers\Academic\TimetableController.
 
     private function nextIdentifier(string $prefix, string $model, string $column): string
     {
@@ -744,7 +661,56 @@ class UniversityAdminController extends Controller
             ->limit(100)
             ->get();
 
-        return view('admin.parent-connections.index', compact('parents', 'students', 'parentSearch', 'studentSearch'));
+        $linkScope = fn ($q) => $q->whereHas('student', fn ($s) => $s->where('university_id', $universityId));
+        $pending = ParentChildLink::with(['parent.user', 'student.user'])->where($linkScope)
+            ->whereNull('verified_at')->whereNull('revoked_at')->whereIn('status', ['pending', 'approved'])
+            ->latest('requested_at')->get();
+        $active = ParentChildLink::with(['parent.user', 'student.user', 'verifier'])->where($linkScope)->active()->latest('verified_at')->limit(100)->get();
+        $policy = auth()->user()->university?->parent_access_policy;
+
+        return view('admin.parent-connections.index', compact('parents', 'students', 'parentSearch', 'studentSearch', 'pending', 'active', 'policy'));
+    }
+
+    /** Verify a parent's relationship to a student. Data is shared only once the link is also approved. */
+    public function verifyParentLink(ParentChildLink $link)
+    {
+        abort_unless($link->student && (int) $link->student->university_id === $this->getUniversityId(), 404);
+        abort_if($link->revoked_at !== null || $link->status === 'rejected', 422, 'This request was withdrawn or rejected.');
+        $policy = auth()->user()->university?->parent_access_policy;
+        $data = ['verified_at' => now(), 'verified_by' => auth()->id()];
+        if ($policy === 'admin_verification') {
+            $data += ['status' => 'approved', 'approved_at' => $link->approved_at ?? now()];
+        }
+        $link->update($data);
+        $message = $link->fresh()->isActive()
+            ? "Your connection to {$link->student->user->name} has been verified. You can now see their records."
+            : 'The institution verified your relationship. The student still needs to approve your request.';
+        Notification::sendToUser($link->parent->user_id, 'Parent relationship verified', $message, ['type' => 'success', 'category' => 'parent_connection']);
+        $this->logActivity('parent_link_verified', "Verified parent {$link->parent_id} for student {$link->student_id}", ParentChildLink::class, $link->id);
+
+        return back()->with('success', 'Relationship verified.');
+    }
+
+    public function rejectParentLink(Request $request, ParentChildLink $link)
+    {
+        abort_unless($link->student && (int) $link->student->university_id === $this->getUniversityId(), 404);
+        $request->validate(['reason' => 'required|string|max:500']);
+        $link->update(['status' => 'rejected', 'rejected_at' => now(), 'verified_at' => null, 'verified_by' => null]);
+        Notification::sendToUser($link->parent->user_id, 'Parent link not verified', 'The institution could not verify your relationship: ' . $request->input('reason'), ['type' => 'warning', 'category' => 'parent_connection']);
+        $this->logActivity('parent_link_rejected', "Rejected parent {$link->parent_id} for student {$link->student_id}: " . $request->input('reason'), ParentChildLink::class, $link->id);
+
+        return back()->with('success', 'Request rejected and the parent informed.');
+    }
+
+    /** End an active link (for example a court order or a guardian change). */
+    public function revokeParentLink(Request $request, ParentChildLink $link)
+    {
+        abort_unless($link->student && (int) $link->student->university_id === $this->getUniversityId(), 404);
+        $request->validate(['reason' => 'required|string|max:500']);
+        $link->update(['status' => 'rejected', 'revoked_at' => now(), 'verified_at' => null, 'verified_by' => null]);
+        $this->logActivity('parent_link_revoked', "Revoked parent {$link->parent_id} for student {$link->student_id}: " . $request->input('reason'), ParentChildLink::class, $link->id);
+
+        return back()->with('success', 'Parent access ended.');
     }
 
     public function storeParentConnection(Request $request)
@@ -770,14 +736,18 @@ class UniversityAdminController extends Controller
             'student_id' => $student->id,
         ]);
 
-        if ($link->exists && $link->status === 'approved') {
+        if ($link->exists && $link->isActive()) {
             return back()->with('success', 'This parent and student are already connected.');
         }
 
+        // An administrator creating the link is also verifying the relationship.
         $data = [
             'status' => 'approved',
             'requested_at' => $link->requested_at ?? now(),
             'approved_at' => now(),
+            'verified_at' => now(),
+            'verified_by' => auth()->id(),
+            'revoked_at' => null,
         ];
         if (Schema::hasColumn('parent_child_links', 'rejected_at')) {
             $data['rejected_at'] = null;

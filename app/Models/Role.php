@@ -32,6 +32,8 @@ class Role extends Model
     const FACULTY_OFFICER = 'faculty-officer';
     const DEPARTMENT_OFFICER = 'department-officer';
     const COMMUNITY_USER = 'community-user';
+    const BURSAR = 'bursar';
+    const REGISTRAR = 'registrar';
 
     public function users(): HasMany
     {

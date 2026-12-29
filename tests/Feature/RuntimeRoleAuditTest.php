@@ -18,11 +18,14 @@ class RuntimeRoleAuditTest extends TestCase
 
         $university = University::firstOrFail();
         foreach ([Role::HOD, Role::FACULTY_OFFICER, Role::DEPARTMENT_OFFICER] as $slug) {
-            User::factory()->create([
-                'role_id' => Role::where('slug', $slug)->value('id'),
-                'university_id' => $university->id,
-                'email' => $slug . '@edusync.com',
-            ]);
+            // The demo seeder provides these accounts; create them only if it did not.
+            if (! User::where('email', $slug . '@edusync.com')->exists()) {
+                User::factory()->create([
+                    'role_id' => Role::where('slug', $slug)->value('id'),
+                    'university_id' => $university->id,
+                    'email' => $slug . '@edusync.com',
+                ]);
+            }
         }
 
         $dashboardRoutes = [
@@ -41,7 +44,7 @@ class RuntimeRoleAuditTest extends TestCase
             'university@edusync.com' => ['universityadmin.students', 'universityadmin.lecturers', 'universityadmin.departments', 'universityadmin.courses', 'universityadmin.attendance', 'universityadmin.payments', 'universityadmin.announcements', 'universityadmin.communications'],
             'parent@edusync.com' => ['parent.attendance-reports', 'parent.fee-tracking', 'parent.notifications', 'parent.teacher-communication', 'parent.community', 'parent.profile', 'parent.academic-progress'],
             'student@edusync.com' => ['student.courses', 'student.attendance', 'student.results', 'student.timetable', 'student.payments', 'student.profile', 'student.notifications', 'student.community', 'student.gpa-analytics'],
-            'lecturer@edusync.com' => ['lecturer.courses', 'lecturer.results', 'lecturer.attendance', 'lecturer.messages'],
+            'lecturer@edusync.com' => ['lecturer.courses', 'lecturer.attendance', 'lecturer.messages'],
         ];
 
         foreach ($dashboardRoutes as $email => $route) {

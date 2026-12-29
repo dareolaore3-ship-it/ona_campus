@@ -36,3 +36,42 @@ function initSidebar() {
 }
 
 document.addEventListener('DOMContentLoaded', initSidebar);
+
+// Scroll reveal for public pages. Content is visible by default for people who
+// prefer reduced motion and for browsers without IntersectionObserver.
+function initReveal() {
+    const items = document.querySelectorAll('.reveal');
+    if (!items.length) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !('IntersectionObserver' in window)) {
+        items.forEach((el) => el.classList.add('is-visible'));
+        return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    items.forEach((el) => observer.observe(el));
+}
+
+document.addEventListener('DOMContentLoaded', initReveal);
+
+// Gradebook preview: shows the total and grade the server will compute.
+window.gradebook = (config) => ({
+    total(ca, exam) {
+        if ((ca === null || ca === '') && (exam === null || exam === '')) return null;
+        const t = (parseFloat(ca) || 0) + (parseFloat(exam) || 0);
+        return Math.round(t * 100) / 100;
+    },
+    grade(ca, exam) {
+        const t = this.total(ca, exam);
+        if (t === null) return null;
+        if ((parseFloat(ca) || 0) > config.ca || (parseFloat(exam) || 0) > config.exam) return 'Check';
+        const band = config.bands.find(([min]) => t >= min);
+        return band ? band[1] : '—';
+    },
+});

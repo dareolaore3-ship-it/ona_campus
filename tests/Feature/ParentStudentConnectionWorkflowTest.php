@@ -10,7 +10,7 @@ use App\Models\Notification;
 use App\Models\Department;
 use App\Models\University;
 use App\Models\Role;
-use App\Models\Payment;
+use App\Models\Invoice;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -85,7 +85,7 @@ class ParentStudentConnectionWorkflowTest extends TestCase
         $department = Department::create(['university_id' => $university->id, 'name' => 'Legacy Department', 'code' => 'PLD']);
         $user = User::create(['role_id' => Role::where('slug', Role::STUDENT)->value('id'), 'university_id' => $university->id, 'name' => 'Legacy Student', 'email' => 'legacy-parent@example.com', 'password' => Hash::make('password'), 'is_active' => true]);
         $student = Student::create(['user_id' => $user->id, 'university_id' => $university->id, 'department_id' => $department->id, 'student_id' => 'LEGACY-PARENT-001', 'year' => '1', 'semester' => '1', 'enrollment_status' => 'active']);
-        ParentChildLink::create(['parent_id' => $parent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]);
+        ParentChildLink::create(['parent_id' => $parent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]);
 
         $this->assertFalse($parent->students()->whereKey($student->id)->exists());
         // Tenant isolation: another institution's student is not resolvable at all (404).
@@ -101,13 +101,13 @@ class ParentStudentConnectionWorkflowTest extends TestCase
         foreach (['STU-2024-002', 'STU-2024-003'] as $studentId) {
             ParentChildLink::updateOrCreate(
                 ['parent_id' => $parent->id, 'student_id' => $children[$studentId]->id],
-                ['status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'rejected_at' => null]
+                ['status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now(), 'rejected_at' => null]
             );
         }
 
-        Payment::create(['student_id' => $children['STU-2024-001']->id, 'transaction_id' => 'PARENT-MULTI-001', 'reference_number' => 'PARENT-MULTI-001', 'type' => 'tuition', 'amount' => 1000, 'paid_amount' => 1000, 'balance' => 0, 'status' => 'paid']);
-        Payment::create(['student_id' => $children['STU-2024-002']->id, 'transaction_id' => 'PARENT-MULTI-002', 'reference_number' => 'PARENT-MULTI-002', 'type' => 'tuition', 'amount' => 2000, 'paid_amount' => 500, 'balance' => 1500, 'status' => 'partial']);
-        Payment::create(['student_id' => $children['STU-2024-003']->id, 'transaction_id' => 'PARENT-MULTI-003', 'reference_number' => 'PARENT-MULTI-003', 'type' => 'tuition', 'amount' => 3000, 'paid_amount' => 0, 'balance' => 3000, 'status' => 'pending']);
+        $this->recordFee(['student_id' => $children['STU-2024-001']->id, 'transaction_id' => 'PARENT-MULTI-001', 'reference_number' => 'PARENT-MULTI-001', 'type' => 'tuition', 'amount' => 1000, 'paid_amount' => 1000, 'balance' => 0, 'status' => 'paid']);
+        $this->recordFee(['student_id' => $children['STU-2024-002']->id, 'transaction_id' => 'PARENT-MULTI-002', 'reference_number' => 'PARENT-MULTI-002', 'type' => 'tuition', 'amount' => 2000, 'paid_amount' => 500, 'balance' => 1500, 'status' => 'partial']);
+        $this->recordFee(['student_id' => $children['STU-2024-003']->id, 'transaction_id' => 'PARENT-MULTI-003', 'reference_number' => 'PARENT-MULTI-003', 'type' => 'tuition', 'amount' => 3000, 'paid_amount' => 0, 'balance' => 3000, 'status' => 'pending']);
 
         $this->actingAs($parent->user)->get(route('parent.dashboard'))
             ->assertOk()

@@ -29,11 +29,45 @@ class Course extends Model
         'max_students',
         'status',
         'prerequisites',
+        'programme_id',
+        'archived_at',
     ];
 
     protected $casts = [
         'prerequisites' => 'json',
+        'archived_at' => 'datetime',
     ];
+
+    public function programme(): BelongsTo
+    {
+        return $this->belongsTo(Programme::class);
+    }
+
+    /** Courses that must be passed before this one can be registered. */
+    public function prerequisiteCourses(): BelongsToMany
+    {
+        return $this->belongsToMany(Course::class, 'course_prerequisites', 'course_id', 'prerequisite_id')->withTimestamps();
+    }
+
+    public function timetables(): HasMany
+    {
+        return $this->hasMany(Timetable::class);
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    public function isCompulsory(): bool
+    {
+        return $this->type !== 'elective';
+    }
+
+    public function scopeNotArchived($query)
+    {
+        return $query->whereNull('courses.archived_at');
+    }
 
     public function university(): BelongsTo
     {
@@ -120,5 +154,15 @@ class Course extends Model
             'inactive' => 'danger',
             default => 'secondary',
         };
+    }
+
+    public function materials(): HasMany
+    {
+        return $this->hasMany(CourseMaterial::class);
+    }
+
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(Assignment::class);
     }
 }

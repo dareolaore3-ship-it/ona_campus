@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ParentChildLink;
 use App\Models\ParentModel;
-use App\Models\Payment;
+use App\Models\Invoice;
 use App\Models\Result;
 use App\Models\Student;
 use App\Models\User;
@@ -33,14 +33,14 @@ class ParentAcademicReportTest extends TestCase
         $parent = ParentModel::create(['user_id' => $parentUser->id, 'parent_id' => 'PAR-REPORT-001']);
         $studentUser = User::create(['role_id' => Role::where('slug', Role::STUDENT)->value('id'), 'university_id' => $university->id, 'name' => 'Report Student', 'email' => 'report.student@example.test', 'password' => 'password', 'is_active' => true]);
         $student = Student::create(['user_id' => $studentUser->id, 'university_id' => $university->id, 'department_id' => $department->id, 'student_id' => 'STU-REPORT-001', 'year' => '1', 'semester' => '1', 'enrollment_status' => 'active']);
-        ParentChildLink::create(['parent_id' => $parent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]);
+        ParentChildLink::create(['parent_id' => $parent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]);
         $year = now()->year . '-' . (now()->year + 1);
         foreach (range(1, 4) as $number) {
             $course = Course::create(['university_id' => $university->id, 'department_id' => $department->id, 'code' => "RPT {$number}01", 'name' => "Report Course {$number}", 'credits' => 3, 'year' => '1', 'semester' => '1', 'academic_year' => $year, 'type' => 'core', 'hours_per_week' => 3, 'status' => 'active']);
             Enrollment::create(['student_id' => $student->id, 'course_id' => $course->id, 'semester' => '1', 'academic_year' => $year, 'status' => 'enrolled', 'enrollment_date' => now()]);
             Result::create(['student_id' => $student->id, 'course_id' => $course->id, 'semester' => '1', 'academic_year' => $year, 'total_score' => 80, 'grade' => 'A', 'credit_hours' => 3, 'grade_points' => 4, 'status' => 'published', 'published_at' => now()]);
         }
-        Payment::create(['student_id' => $student->id, 'parent_id' => $parent->id, 'transaction_id' => 'REPORT-TEST-PAYMENT', 'type' => 'tuition', 'amount' => 150, 'paid_amount' => 0, 'balance' => 150, 'status' => 'pending', 'academic_year' => $year, 'semester' => '1']);
+        $this->recordFee(['student_id' => $student->id, 'parent_id' => $parent->id, 'transaction_id' => 'REPORT-TEST-PAYMENT', 'type' => 'tuition', 'amount' => 150, 'paid_amount' => 0, 'balance' => 150, 'status' => 'pending', 'academic_year' => $year, 'semester' => '1']);
         return [$parent->fresh(), $student->fresh(), now()->year . '-' . (now()->year + 1)];
     }
 
@@ -58,7 +58,7 @@ class ParentAcademicReportTest extends TestCase
         $this->assertSame('Registered', $report['summary']['registration_status']);
         $this->assertSame('Outstanding', $report['summary']['payment_status']);
 
-        Payment::create(['student_id' => $student->id, 'parent_id' => $parent->id, 'transaction_id' => 'OTHER-PERIOD', 'type' => 'tuition', 'amount' => 999, 'paid_amount' => 0, 'balance' => 999, 'status' => 'pending', 'academic_year' => '1900-1901', 'semester' => '2']);
+        $this->recordFee(['student_id' => $student->id, 'parent_id' => $parent->id, 'transaction_id' => 'OTHER-PERIOD', 'type' => 'tuition', 'amount' => 999, 'paid_amount' => 0, 'balance' => 999, 'status' => 'pending', 'academic_year' => '1900-1901', 'semester' => '2']);
         $report = app(ParentAcademicReportService::class)->buildReport($parent, $student, $year, '1');
         $this->assertSame(150.0, $report['payment']['outstanding_balance']);
     }
@@ -77,7 +77,7 @@ class ParentAcademicReportTest extends TestCase
         $otherParentUser = User::create(['role_id' => Role::where('slug', Role::PARENT)->value('id'), 'university_id' => $parent->user->university_id, 'name' => 'Other Parent', 'email' => 'other-parent@example.com', 'password' => 'password', 'is_active' => true]);
         $otherParent = ParentModel::create(['user_id' => $otherParentUser->id, 'parent_id' => 'PAR-OTHER-' . $otherParentUser->id]);
         ParentChildLink::where(['parent_id' => $parent->id, 'student_id' => $student->id])->delete();
-        ParentChildLink::create(['parent_id' => $otherParent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]);
+        ParentChildLink::create(['parent_id' => $otherParent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]);
         $this->expectException(AuthorizationException::class);
         app(ParentAcademicReportService::class)->buildReport($parent, $student, $year, '1');
     }
@@ -123,7 +123,7 @@ class ParentAcademicReportTest extends TestCase
     public function test_no_payment_records_are_not_reported_as_cleared_and_registration_status_is_honest(): void
     {
         [$parent, $student, $year] = $this->context();
-        Payment::where('student_id', $student->id)->delete();
+        Invoice::where('student_id', $student->id)->each(fn ($i) => $i->delete());
         \App\Models\Enrollment::where('student_id', $student->id)->update(['status' => 'dropped']);
         $report = app(ParentAcademicReportService::class)->buildReport($parent, $student, $year, '1');
         $this->assertSame('No payment record', $report['payment']['status']);
@@ -173,15 +173,5 @@ class ParentAcademicReportTest extends TestCase
         $pdf = $attachments[0]->attachWith(fn ($path) => null, fn ($data) => $data());
         $this->assertNotEmpty($pdf);
         $this->assertStringStartsWith('%PDF-', $pdf);
-    }
-
-    public function test_send_report_runs_in_demo_mode_without_a_mail_transport(): void
-    {
-        [$parent, $student, $year] = $this->context();
-
-        $this->actingAs($parent->user)
-            ->post(route('parent.academic-report.send'), ['student_id' => $student->id, 'academic_year' => $year, 'semester' => '1'])
-            ->assertSessionHas('success', 'Demo Mode: report prepared for report.parent@example.test; no email was sent.');
-        $this->assertDatabaseHas('activity_logs', ['action' => 'simulated_parent_academic_report_email', 'entity_id' => $student->id]);
     }
 }

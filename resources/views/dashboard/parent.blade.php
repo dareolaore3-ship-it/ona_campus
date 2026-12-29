@@ -1,59 +1,99 @@
 @extends('layouts.app')
-
-@section('title', 'Parent Dashboard · ' . institution_name())
-
+@section('title', 'Family overview · ' . institution_name())
 @php
-    $selectedChildId = (int) request('child', $children->first()?->id);
-    $selectedIndex = $children->search(fn ($child) => $child->id === $selectedChildId);
-    $selectedIndex = $selectedIndex === false ? 0 : $selectedIndex;
-    $selectedChild = $children->get($selectedIndex);
-    $selectedPerformance = $selectedChild ? ($childrenPerformance[$selectedIndex] ?? null) : null;
-    $academicSession = now()->year . '-' . (now()->year + 1);
-    $selectedAttendance = $selectedPerformance['attendance_rate'] ?? null;
-    $selectedGpa = $selectedPerformance['gpa'] ?? null;
-    $selectedCourses = $selectedPerformance['current_enrollments'] ?? null;
+    $selectedChild = $children->firstWhere('id', (int) request('child')) ?? $children->first();
+    $summary = $selectedChild ? $childSummaries[$selectedChild->id] : null;
+    $firstName = greeting_name(auth()->user()->name);
+    $greeting = time_greeting();
+    $currency = current_institution()?->setting('currency') ?? 'NGN';
+    $threshold = (float) (current_institution()?->setting('attendance_threshold') ?? 75);
 @endphp
-
 @section('content')
-<div class="motion-stagger space-y-7">
-    @if($children->isEmpty())
-        <x-university-hero :eyebrow="institution_name() . ' · Family Portal'" title="Welcome back, {{ auth()->user()->name }}" description="Connect your child's student account to follow approved academic progress, attendance, results, and fees." :session="$academicSession" role="Parent">
-            <a href="{{ route('parent.connect-child') }}" class="btn-primary">Connect your child <span aria-hidden="true">→</span></a>
-        </x-university-hero>
-        @if($pendingLinks > 0)
-            <div class="card border-l-4 border-l-warning-600 p-6"><p class="text-xs font-bold uppercase tracking-[.16em] text-warning-700">Connection pending</p><h2 class="mt-2 font-display text-lg font-bold text-text-primary">Waiting for student approval</h2><p class="mt-2 text-sm leading-6 text-text-secondary">You have {{ $pendingLinks }} connection request(s) waiting for student approval. You cannot approve these requests yourself.</p><a href="{{ route('parent.connect-child') }}" class="mt-4 inline-flex text-sm font-semibold text-primary-700">View connection requests →</a></div>
-        @else
-            <x-campus-empty-state icon="users" title="Connect your child" description="Connect your child's student account to monitor academic progress, attendance, results, and approved information."><x-slot:action><a href="{{ route('parent.connect-child') }}" class="btn-primary">Connect Child</a></x-slot:action></x-campus-empty-state>
-        @endif
-    @else
-        <x-university-hero :eyebrow="institution_name() . ' · Family Portal'" :title="'Welcome back, ' . auth()->user()->name" description="A clear view of your child's university journey, progress, and important academic updates." :session="$academicSession" :semester="'Semester ' . ($selectedChild?->semester ?? 'N/A')" role="Parent">
-            <a href="{{ route('parent.children.performance', $selectedChild) }}" class="btn-primary">View academic profile <span aria-hidden="true">→</span></a>
-            <a href="{{ route('parent.teacher-communication') }}" class="btn-secondary border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white">Message Level Advisor</a>
-        </x-university-hero>
+<div class="space-y-8">
+    <section class="university-hero motion-enter" aria-labelledby="welcome">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-300">{{ $term ? $term->name . ' · ' . $term->session?->name : 'Family portal' }}</p>
+        <h1 id="welcome" class="mt-3 font-display text-3xl font-semibold sm:text-4xl">{{ $greeting }}, {{ $firstName }}.</h1>
+        <p class="mt-2 max-w-2xl text-white/70">
+            @if($selectedChild) Following {{ $children->count() }} {{ \Illuminate\Support\Str::plural('student', $children->count()) }} with their consent. @else Connect your child's student account to follow their progress. @endif
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+            @if($selectedChild)
+                <a href="{{ route('parent.children.performance', $selectedChild) }}" class="btn bg-white text-ink hover:bg-paper"><x-icon name="chart-column" class="h-4 w-4" /> Academic profile</a>
+                <a href="{{ route('parent.teacher-communication') }}" class="btn border border-white/20 text-white hover:bg-white/10">Message level adviser</a>
+            @endif
+            <a href="{{ route('parent.connect-child') }}" class="btn {{ $selectedChild ? 'border border-white/20 text-white hover:bg-white/10' : 'bg-white text-ink hover:bg-paper' }}"><x-icon name="user-plus" class="h-4 w-4" /> Connect a child</a>
+        </div>
+    </section>
 
-        <section class="card p-5 sm:p-6" aria-labelledby="child-context-heading">
-            <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-                <div class="flex items-center gap-4"><img src="{{ $selectedChild->user->getAvatarUrl() }}" alt="{{ $selectedChild->user->name }}" class="h-16 w-16 rounded-2xl object-cover ring-4 ring-primary-50"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-primary-700">Currently viewing</p><h2 id="child-context-heading" class="mt-1 font-display text-xl font-bold text-text-primary">{{ $selectedChild->user->name }}</h2><p class="mt-1 text-sm text-text-secondary">{{ $selectedChild->student_id }} · {{ $selectedChild->department?->name ?? 'Department not assigned' }} · Year {{ $selectedChild->year }}</p></div></div>
-                <div class="flex flex-col gap-2 sm:flex-row sm:items-center"><label for="child-selector" class="text-sm font-semibold text-text-secondary">View child</label><select id="child-selector" class="form-input min-w-[220px]" onchange="if(this.value) window.location.href=this.value">@foreach($children as $child)<option value="{{ route('parent.dashboard', ['child' => $child->id]) }}" @selected($child->id === $selectedChild->id)>{{ $child->user->name }} · {{ $child->student_id }}</option>@endforeach</select></div>
+    @if($pendingLinks > 0)
+        <section class="notice-card" aria-labelledby="pending-h">
+            <h2 id="pending-h" class="font-semibold">{{ $pendingLinks }} connection {{ \Illuminate\Support\Str::plural('request', $pendingLinks) }} waiting for student approval</h2>
+            <p class="text-sm text-ink-muted">Students approve requests from their own account. Nothing is shared with you until they do. <a class="link" href="{{ route('parent.connect-child') }}">View requests</a></p>
+        </section>
+    @endif
+
+    @if($children->isEmpty())
+        <section class="card"><div class="card-body">
+            <x-empty title="No connected students yet" icon="heart-handshake">Enter your child's student ID on <a class="link" href="{{ route('parent.connect-child') }}">Connect a child</a>. They will get a request to approve, and their results, attendance and fees appear here once they do.</x-empty>
+        </div></section>
+    @else
+        @if($children->count() > 1)
+            <nav aria-label="Choose a student" class="tabs overflow-x-auto">
+                @foreach($children as $child)
+                    <a href="{{ route('parent.dashboard', ['child' => $child->id]) }}" class="tab {{ $child->id === $selectedChild->id ? 'active' : '' }}" @if($child->id === $selectedChild->id) aria-current="page" @endif>{{ $child->user->name }}</a>
+                @endforeach
+            </nav>
+        @endif
+
+        <section aria-labelledby="child-h" class="space-y-4">
+            <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+                <h2 id="child-h" class="font-display text-2xl font-semibold text-ink">{{ $selectedChild->user->name }}</h2>
+                <p class="text-sm text-ink-muted">{{ $selectedChild->student_id }} · {{ $selectedChild->programme?->name ?? $selectedChild->department?->name ?? 'Department not assigned' }} · Level {{ $selectedChild->year }}</p>
             </div>
-            <div class="mt-5 border-t border-border pt-4"><x-academic-context :session="$academicSession" :semester="'Semester ' . ($selectedChild->semester ?? 'N/A')" status="Approved connection" /></div>
+            <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 motion-stagger">
+                <x-stat label="CGPA" :value="$summary['cgpa'] !== null ? number_format($summary['cgpa'], 2) : '—'" icon="award" :hint="$summary['cgpa'] !== null ? 'Published results only' : 'Appears when results are published'" />
+                <x-stat label="Attendance" :value="$summary['attendance'] !== null ? $summary['attendance'] . '%' : '—'" icon="clipboard-check" :hint="$summary['attendance'] === null ? 'No classes marked yet' : ($summary['attendance'] < $threshold ? 'Below the required ' . $threshold . '%' : 'Required: ' . $threshold . '%')" />
+                <x-stat label="Registered courses" :value="$summary['courses']" icon="book-open" hint="This term" />
+                <x-stat label="Fees outstanding" :value="money(max(0, $summary['balance']), $currency)" icon="wallet" tone="accent" :hint="$summary['balance'] > 0 ? 'See fees for details' : 'Nothing outstanding'" />
+            </div>
         </section>
 
-        @if($pendingLinks > 0)<div class="alert-warning"><span aria-hidden="true">!</span><span>You have {{ $pendingLinks }} pending connection request(s). Student approval is required before access is granted. <a href="{{ route('parent.connect-child') }}" class="font-bold underline">Review requests</a></span></div>@endif
-
-        @if($selectedPerformance)
-            <section aria-labelledby="snapshot-heading"><x-section-heading id="snapshot-heading" title="Academic snapshot" description="The latest view of {{ $selectedChild->user->name }}'s academic progress" /><div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><article class="stat-card card-hover border-l-4 border-l-primary-600"><p class="text-sm font-medium text-text-secondary">Current GPA</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ number_format($selectedGpa ?? 0, 2) }}</p><p class="mt-2 text-xs text-text-muted">Academic performance</p></article><article class="stat-card card-hover border-l-4 border-l-success-600"><p class="text-sm font-medium text-text-secondary">Attendance</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ number_format($selectedAttendance ?? 0, 1) }}%</p><p class="mt-2 text-xs text-text-muted">Recorded attendance</p></article><article class="stat-card card-hover border-l-4 border-l-info-600"><p class="text-sm font-medium text-text-secondary">Current courses</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ $selectedCourses ?? 0 }}</p><p class="mt-2 text-xs text-text-muted">Active enrollments</p></article><article class="stat-card card-hover border-l-4 border-l-warning-600"><p class="text-sm font-medium text-text-secondary">Family fees due</p><p class="mt-2 font-display text-2xl font-extrabold text-text-primary">₦{{ number_format($overallStats['payments_due'], 2) }}</p><p class="mt-2 text-xs text-warning-700">Across approved children</p></article></div></section>
-
-        <section class="grid gap-6 lg:grid-cols-[1.25fr_.75fr]" aria-label="Academic progress and parent actions"><div class="card p-6"><x-section-heading title="Academic progress" description="Understand progress without needing to read a report card" /><div class="grid gap-6 md:grid-cols-2 md:items-center"><div class="rounded-2xl bg-primary-800 p-6 text-white"><p class="text-xs font-bold uppercase tracking-[.16em] text-primary-200">{{ $selectedChild->user->name }}</p><p class="mt-3 font-display text-5xl font-extrabold">{{ number_format($selectedGpa ?? 0, 2) }}</p><p class="mt-2 text-sm text-primary-100">Current GPA</p><a href="{{ route('parent.academic-progress') }}" class="mt-5 inline-flex text-sm font-semibold underline decoration-white/40 underline-offset-4">View academic progress →</a></div><div class="space-y-6"><x-academic-progress label="Attendance" :value="$selectedAttendance ?? 0" description="Across recorded attendance" /><x-academic-progress label="Course activity" :value="$selectedCourses ?? 0" :max="max(1, $selectedCourses ?? 0)" description="Current enrollments" /></div></div></div><div class="card p-6"><x-section-heading title="Parent actions" description="Stay close to the important moments" /><div class="space-y-2">@foreach([['route'=>'parent.academic-progress','label'=>'Academic progress','detail'=>'Review performance'],['route'=>'parent.attendance-reports','label'=>'Attendance reports','detail'=>'Monitor participation'],['route'=>'parent.fee-tracking','label'=>'Fee tracking','detail'=>'Review balances'],['route'=>'parent.teacher-communication','label'=>'Message Level Advisor','detail'=>'Stay connected through the academic contact channel']] as $action)<a href="{{ route($action['route']) }}" class="group flex items-center gap-3 rounded-lg border border-transparent px-3 py-3 transition hover:border-primary-100 hover:bg-primary-soft"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-primary-700">{{ $loop->iteration }}</span><span><span class="block text-sm font-semibold text-text-primary">{{ $action['label'] }}</span><span class="block text-xs text-text-muted">{{ $action['detail'] }}</span></span><span class="ml-auto text-text-muted transition group-hover:translate-x-1">→</span></a>@endforeach</div></div></section>
-        @endif
-
-        <section class="grid gap-6 lg:grid-cols-[1.15fr_.85fr]" aria-label="Results attendance and fees"><div class="card p-6"><x-section-heading title="Children's performance" description="Select a child above to focus their academic view" /><div class="space-y-3">@foreach($childrenPerformance as $performance)<div class="flex items-center justify-between gap-3 rounded-xl border border-border p-4 {{ $performance['student']->id === $selectedChild->id ? 'border-primary-200 bg-primary-soft/60' : 'bg-white' }}"><div class="flex min-w-0 items-center gap-3"><img src="{{ $performance['student']->user->getAvatarUrl() }}" alt="" class="h-10 w-10 rounded-xl object-cover"><div class="min-w-0"><p class="truncate text-sm font-bold text-text-primary">{{ $performance['student']->user->name }}</p><p class="text-xs text-text-muted">{{ $performance['student']->student_id }} · Year {{ $performance['student']->year }}</p></div></div><div class="text-right"><p class="font-display text-lg font-bold text-text-primary">{{ number_format($performance['gpa'] ?? 0, 2) }}</p><p class="text-xs text-text-muted">GPA · {{ number_format($performance['attendance_rate'], 1) }}% attendance</p></div></div>@endforeach</div></div><div class="card p-6"><x-section-heading title="Fee status" description="Approved children only" /><div class="flex items-end justify-between"><div><p class="text-xs text-text-muted">Outstanding balance</p><p class="mt-1 font-display text-2xl font-extrabold text-text-primary">₦{{ number_format($overallStats['payments_due'], 2) }}</p></div><span class="badge-{{ $overallStats['payments_due'] > 0 ? 'warning' : 'success' }}">{{ $overallStats['payments_due'] > 0 ? 'Due' : 'Settled' }}</span></div><div class="mt-5 progress-track"><div class="progress-value" style="width: {{ $overallStats['payments_due'] > 0 ? 0 : 100 }}%"></div></div><a href="{{ route('parent.fee-tracking') }}" class="mt-5 inline-flex text-sm font-semibold text-primary-700">View fee tracking →</a></div></section>
-
-        <section class="grid gap-6 lg:grid-cols-[1.2fr_.8fr]" aria-label="Announcements communication and community"><div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><h2 class="font-display text-lg font-bold text-text-primary">University notices</h2><p class="mt-1 text-sm text-text-secondary">Updates relevant to families</p></div><a href="{{ route('parent.notifications') }}" class="text-sm font-semibold text-primary-700">Notifications →</a></div><div class="space-y-3 p-5">@forelse($recentAnnouncements as $announcement)<article class="notice-card"><p class="text-xs font-semibold uppercase tracking-wide text-primary-700">{{ $announcement->priority ?? 'University notice' }}</p><h3 class="mt-1 font-semibold text-text-primary">{{ $announcement->title }}</h3><p class="mt-1 text-sm leading-6 text-text-secondary">{{ $announcement->getExcerpt(140) }}</p><p class="mt-3 text-xs text-text-muted">{{ $announcement->getTimeAgo() }}</p></article>@empty<x-campus-empty-state icon="bell" title="No announcements yet" description="Parent-facing university notices will appear here." />@endforelse</div></div><div class="space-y-6"><div class="card p-6"><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Communication</p><h2 class="mt-2 font-display text-lg font-bold text-text-primary">Stay connected with the academic team</h2><p class="mt-2 text-sm leading-6 text-text-secondary">Reach out through the Level Advisor communication channel about your child's academic activities.</p><a href="{{ route('parent.teacher-communication') }}" class="mt-5 inline-flex text-sm font-semibold text-primary-700">Message Level Advisor →</a></div><div class="card p-6"><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Parent community</p><h2 class="mt-2 font-display text-lg font-bold text-text-primary">Connect with the university community</h2><a href="{{ route('parent.community') }}" class="mt-5 inline-flex text-sm font-semibold text-primary-700">Open community →</a></div></div></section>
+        <div class="grid gap-6 lg:grid-cols-2">
+            <section class="card" aria-labelledby="results-h">
+                <div class="card-header"><h2 id="results-h" class="card-title">Recent results</h2><a href="{{ route('parent.academic-progress', ['student_id' => $selectedChild->id]) }}" class="link text-sm">Academic progress</a></div>
+                <ul class="divide-y divide-line" role="list">
+                    @forelse($summary['recent_results'] as $result)
+                        <li class="flex items-center justify-between px-5 py-3 text-sm"><span><span class="font-medium text-ink">{{ $result->course?->code }}</span> {{ $result->course?->name }}</span><span class="font-display text-lg font-semibold">{{ $result->grade }}</span></li>
+                    @empty
+                        <li class="px-5 py-6 text-sm text-ink-muted">No published results yet.</li>
+                    @endforelse
+                </ul>
+            </section>
+            <section class="card" aria-labelledby="links-h">
+                <div class="card-header"><h2 id="links-h" class="card-title">For {{ greeting_name($selectedChild->user->name) }}</h2></div>
+                <ul class="divide-y divide-line" role="list">
+                    @foreach([
+                        ['route' => $summary['has_invoices'] ? route('parent.fees') : route('parent.fee-tracking'), 'label' => 'Fees and receipts', 'icon' => 'receipt'],
+                        ['route' => route('parent.attendance-reports', ['student_id' => $selectedChild->id]), 'label' => 'Attendance report', 'icon' => 'clipboard-check'],
+                        ['route' => route('parent.children.timetable', $selectedChild), 'label' => 'Class timetable', 'icon' => 'calendar-days'],
+                        ['route' => route('parent.academic-report', ['student_id' => $selectedChild->id]), 'label' => 'Termly academic report', 'icon' => 'file-text'],
+                    ] as $item)
+                        <li><a href="{{ $item['route'] }}" class="flex items-center gap-3 px-5 py-3.5 text-sm text-ink transition-colors hover:bg-primary-50/40"><x-icon :name="$item['icon']" class="h-4 w-4 text-primary-700" /><span class="flex-1">{{ $item['label'] }}</span><x-icon name="chevron-right" class="h-4 w-4 text-ink-muted" /></a></li>
+                    @endforeach
+                </ul>
+            </section>
+        </div>
     @endif
 
-    @if($children->isEmpty())
-        <section class="grid gap-6 lg:grid-cols-3"><div class="card p-6 lg:col-span-2"><x-section-heading title="Parent actions" description="Everything you need to stay connected" /><div class="grid gap-2 sm:grid-cols-2">@foreach([['route'=>'parent.connect-child','label'=>'Connect child'],['route'=>'parent.notifications','label'=>'Notifications'],['route'=>'parent.teacher-communication','label'=>'Message Level Advisor'],['route'=>'parent.profile','label'=>'My profile']] as $action)<a href="{{ route($action['route']) }}" class="btn-secondary justify-start">{{ $action['label'] }} <span class="ml-auto">→</span></a>@endforeach</div></div><div class="card p-6"><x-section-heading title="Parent community" description="Stay connected" /><a href="{{ route('parent.community') }}" class="btn-primary btn-sm mt-3">Open community</a></div></section>
-    @endif
+    <section class="card" aria-labelledby="ann-h">
+        <div class="card-header"><h2 id="ann-h" class="card-title">Announcements for families</h2><a href="{{ route('notifications.index') }}" class="link text-sm">Notifications @if($unreadNotifications)<span class="badge-accent ml-1">{{ $unreadNotifications }}</span>@endif</a></div>
+        <ul class="divide-y divide-line" role="list">
+            @forelse($recentAnnouncements as $announcement)
+                <li class="px-5 py-3"><p class="font-medium text-ink">{{ $announcement->title }}</p><p class="text-sm text-ink-muted">{{ \Illuminate\Support\Str::limit(strip_tags($announcement->content), 140) }}</p></li>
+            @empty
+                <li class="px-5 py-6 text-sm text-ink-muted">No announcements right now.</li>
+            @endforelse
+        </ul>
+    </section>
 </div>
 @endsection

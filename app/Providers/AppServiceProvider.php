@@ -20,6 +20,11 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->commands([RecoverAccount::class]);
 
+        // Officer roles (HOD, faculty officer, department officer): department/faculty scope inside their institution.
+        \Illuminate\Support\Facades\Gate::define('officer-department', fn (\App\Models\User $user, ?int $departmentId) => app(\App\Services\Academic\OfficerScope::class)->coversDepartment($user, $departmentId));
+        \Illuminate\Support\Facades\Gate::define('officer-course', fn (\App\Models\User $user, \App\Models\Course $course) => (int) $course->university_id === (int) $user->university_id
+            && app(\App\Services\Academic\OfficerScope::class)->coversDepartment($user, $course->department_id));
+
         // Public, unauthenticated forms.
         RateLimiter::for('public-forms', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
         RateLimiter::for('registration', fn (Request $request) => Limit::perHour(10)->by($request->ip()));

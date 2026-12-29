@@ -54,6 +54,18 @@ class LecturerController extends Controller
 
         $schedule = $lecturer->getWeeklySchedule();
 
+        $calendar = app(\App\Services\Academic\AcademicCalendar::class);
+        $term = $calendar->currentTerm($lecturer->university_id);
+        $todayClasses = Timetable::with('course')->where('lecturer_id', $lecturer->id)
+            ->where(fn ($q) => $q->where('entry_type', 'class')->orWhereNull('entry_type'))
+            ->where('day', now()->format('l'))->orderBy('start_time')->get();
+        $resultQueue = [
+            'draft' => Result::where('lecturer_id', $lecturer->id)->where('status', 'draft')->where(fn ($q) => $q->where('approval_stage', 'draft')->orWhereNull('approval_stage'))->count(),
+            'submitted' => Result::where('lecturer_id', $lecturer->id)->where('status', 'draft')->where('approval_stage', 'submitted')->count(),
+            'returned' => Result::where('lecturer_id', $lecturer->id)->where('status', 'draft')->where('approval_stage', 'rejected')->count(),
+        ];
+        $requiresApproval = (bool) $lecturer->university?->setting('results_require_approval');
+
         $this->logActivity('viewed_dashboard', 'Lecturer accessed dashboard');
 
         return view('dashboard.lecturer', compact(
@@ -63,7 +75,11 @@ class LecturerController extends Controller
             'recentResults',
             'unreadNotifications',
             'unreadMessages',
-            'schedule'
+            'schedule',
+            'term',
+            'todayClasses',
+            'resultQueue',
+            'requiresApproval'
         ));
     }
 
@@ -97,129 +113,33 @@ class LecturerController extends Controller
         return view('lecturer.courses.students', compact('course', 'enrollments'));
     }
 
+    /**
+     * RETIRED: the quick results page (four averaged components) was replaced by the
+     * course gradebook (CA + exam -> approval -> publication). Old links land on the
+     * gradebook for the course, or on the course list to pick one.
+     */
     public function results(Request $request)
     {
         $lecturer = $this->getLecturer();
-        $courses = Course::where('lecturer_id', $lecturer->id)
-            ->where('university_id', $lecturer->university_id)
-            ->active()->get();
-        $selectedCourse = $request->filled('course')
-            ? $courses->firstWhere('id', (int) $request->course)
-            : null;
-        $enrolledStudents = $selectedCourse
-            ? $selectedCourse->enrollments()->where('status', 'enrolled')->where('semester', $selectedCourse->semester)->when($selectedCourse->academic_year, fn ($query) => $query->where('academic_year', $selectedCourse->academic_year))->with('student.user')->get()->pluck('student')
-            : collect();
-        $existingResults = $selectedCourse
-            ? Result::where('course_id', $selectedCourse->id)->get()->keyBy('student_id')
-            : collect();
-        $query = Result::with(['student.user', 'course'])
-            ->where('lecturer_id', $lecturer->id);
-
         if ($request->filled('course')) {
-            $query->where('course_id', $request->course);
+            $course = Course::where('lecturer_id', $lecturer->id)->where('university_id', $lecturer->university_id)->find((int) $request->course);
+            if ($course) {
+                return redirect()->route('lecturer.gradebook', $course)->with('info', 'Results are entered in the course gradebook.');
+            }
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        $results = $query->latest()->paginate(30)->withQueryString();
-        return view('lecturer.results.index', compact(
-            'results', 'courses', 'selectedCourse', 'enrolledStudents', 'existingResults'
-        ));
+        return redirect()->route('lecturer.courses')->with('info', 'Results are entered in each course\'s gradebook. Choose a course and open Grades.');
     }
 
+    /** RETIRED quick-entry write endpoints: they no longer write results. */
     public function uploadResults(Request $request)
     {
-        $validated = $request->validate([
-            'student_id' => 'required|exists:students,id',
-            'course_id' => 'required|exists:courses,id',
-            'semester' => 'required|in:1,2,3',
-            'academic_year' => ['required', 'regex:/^\d{4}-\d{4}$/'],
-            'assignment_score' => 'nullable|numeric|min:0|max:100',
-            'midterm_score' => 'nullable|numeric|min:0|max:100',
-            'final_score' => 'nullable|numeric|min:0|max:100',
-            'practical_score' => 'nullable|numeric|min:0|max:100',
-            'remarks' => 'nullable|string',
-        ]);
-
-        $lecturer = $this->getLecturer();
-
-        // Verify the course belongs to this lecturer
-        $course = Course::findOrFail($validated['course_id']);
-        if ($course->lecturer_id !== $lecturer->id || $course->university_id !== $lecturer->university_id) {
-            abort(403, 'You can only upload results for your assigned courses.');
-        }
-        $courseAcademicYear = $course->academic_year ?? now()->year . '-' . (now()->year + 1);
-        if ($course->semester !== $validated['semester'] || $courseAcademicYear !== $validated['academic_year']) {
-            abort(422, 'The result academic session does not match the course.');
-        }
-
-        if (!Enrollment::where('student_id', $validated['student_id'])
-            ->where('course_id', $course->id)
-            ->whereHas('student', fn ($query) => $query->where('university_id', $lecturer->university_id))
-            ->where('semester', $validated['semester'])
-            ->where('academic_year', $validated['academic_year'])
-            ->where('status', 'enrolled')
-            ->exists()) {
-            abort(422, 'The student is not enrolled in this course.');
-        }
-
-        $result = Result::updateOrCreate(
-            [
-                'student_id' => $validated['student_id'],
-                'course_id' => $validated['course_id'],
-                'semester' => $validated['semester'],
-                'academic_year' => $validated['academic_year'],
-            ],
-            [
-                'lecturer_id' => $lecturer->id,
-                'assignment_score' => $validated['assignment_score'] ?? null,
-                'midterm_score' => $validated['midterm_score'] ?? null,
-                'final_score' => $validated['final_score'] ?? null,
-                'practical_score' => $validated['practical_score'] ?? null,
-                'credit_hours' => $course->credits,
-                'remarks' => $validated['remarks'] ?? null,
-                'status' => 'draft',
-            ]
-        );
-
-        $result->calculateTotal();
-        $result->save();
-
-        return $this->success('Result uploaded successfully.', 'lecturer.results');
+        abort(410, 'Quick results entry was retired. Enter CA and exam scores in the course gradebook instead.');
     }
 
     public function publishResults(Request $request)
     {
-        $validated = $request->validate([
-            'result_ids' => 'required|array',
-            'result_ids.*' => 'exists:results,id',
-        ]);
-
-        $lecturer = $this->getLecturer();
-
-        Result::whereIn('id', $validated['result_ids'])
-            ->where('lecturer_id', $lecturer->id)
-            ->update([
-                'status' => 'published',
-                'published_at' => now(),
-            ]);
-
-        // Notify students
-        $results = Result::whereIn('id', $validated['result_ids'])
-            ->where('lecturer_id', $lecturer->id)
-            ->with('student.user')
-            ->get();
-        foreach ($results as $result) {
-            Notification::sendToUser($result->student->user_id, 
-                'Results Published', 
-                "Your results for {$result->course->name} have been published.",
-                ['type' => 'success', 'category' => 'academic']
-            );
-        }
-
-        return $this->success('Results published successfully.', 'lecturer.results');
+        abort(410, 'Quick results publishing was retired. Submit results from the course gradebook; your institution approves and publishes them.');
     }
 
     public function attendance(Request $request)
@@ -273,9 +193,9 @@ class LecturerController extends Controller
         ));
     }
 
-    public function timetable()
+    public function timetable(\App\Services\Academic\PersonalTimetable $timetable)
     {
-        return view('lecturer.timetable', ['schedule' => $this->getLecturer()->getWeeklySchedule()]);
+        return view('lecturer.timetable', $timetable->forLecturer($this->getLecturer()));
     }
 
     public function markAttendance(Request $request)
@@ -360,14 +280,48 @@ class LecturerController extends Controller
 
     public function messages(Request $request)
     {
-        $messages = Message::where('receiver_id', auth()->id())
-            ->orWhere('sender_id', auth()->id())
+        $me = auth()->id();
+        $messages = Message::where(fn ($q) => $q->where('receiver_id', $me)->orWhere('sender_id', $me))
             ->with(['sender', 'receiver'])
             ->notArchived()
             ->latest()
             ->paginate(20);
 
-        return view('lecturer.messages.index', compact('messages'));
+        // One row per person, newest message first.
+        $conversations = $messages->getCollection()
+            ->groupBy(fn ($m) => $m->sender_id === $me ? $m->receiver_id : $m->sender_id)
+            ->map(fn ($group) => $group->first());
+
+        // People this lecturer may write to: students on their courses and those students' parents.
+        $lecturer = $this->getLecturer();
+        $students = Student::with(['user', 'parents.user'])
+            ->where('university_id', $lecturer->university_id)
+            ->whereHas('enrollments', fn ($q) => $q->where('status', 'enrolled')
+                ->whereHas('course', fn ($c) => $c->where('lecturer_id', $lecturer->id)))
+            ->get()
+            ->sortBy(fn ($s) => $s->user?->name);
+        $contacts = $students->map(fn ($s) => ['id' => $s->user_id, 'label' => $s->user?->name . ' · student ' . $s->student_id])
+            ->merge($students->flatMap(fn ($s) => $s->parents->map(fn ($p) => ['id' => $p->user_id, 'label' => $p->user?->name . ' · parent of ' . $s->user?->name])))
+            ->filter(fn ($c) => $c['id'])
+            ->unique('id')
+            ->values();
+
+        $partner = null;
+        $thread = collect();
+        if ($request->filled('with')) {
+            $partner = $contacts->firstWhere('id', (int) $request->with) ? \App\Models\User::find((int) $request->with) : null;
+            $partner ??= $conversations->has((int) $request->with) ? \App\Models\User::find((int) $request->with) : null;
+            if ($partner) {
+                $thread = Message::where(fn ($q) => $q->where('sender_id', $me)->where('receiver_id', $partner->id))
+                    ->orWhere(fn ($q) => $q->where('sender_id', $partner->id)->where('receiver_id', $me))
+                    ->orderBy('created_at')
+                    ->get();
+                Message::where('sender_id', $partner->id)->where('receiver_id', $me)->where('is_read', false)
+                    ->update(['is_read' => true, 'read_at' => now()]);
+            }
+        }
+
+        return view('lecturer.messages.index', compact('messages', 'conversations', 'contacts', 'partner', 'thread'));
     }
 
     public function sendMessage(Request $request)

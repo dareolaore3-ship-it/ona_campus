@@ -43,15 +43,18 @@ class ParentModel extends Model
                 fn ($query) => $query->whereRaw('1 = 0')
             )
             ->wherePivot('status', 'approved')
-            ->withPivot('status', 'requested_at', 'approved_at')
+            ->wherePivotNotNull('verified_at')
+            ->wherePivotNull('revoked_at')
+            ->withPivot('status', 'relationship', 'requested_at', 'approved_at', 'verified_at')
             ->withTimestamps();
     }
 
     public function childLinks(): HasMany { return $this->hasMany(ParentChildLink::class, 'parent_id'); }
 
-    public function payments(): HasMany
+    /** Archived rows of the old recorded-payments ledger that named this parent (read-only). */
+    public function legacyPayments(): HasMany
     {
-        return $this->hasMany(Payment::class, 'parent_id');
+        return $this->hasMany(LegacyPayment::class, 'parent_id');
     }
 
     public function getChildrenCount(): int
@@ -78,9 +81,9 @@ class ParentModel extends Model
 
     public function getTotalPaymentsDue(): float
     {
-        return $this->students->sum(function ($student) {
-            return $student->payments()->sum('balance');
-        });
+        $ledger = app(\App\Services\Finance\FeeLedger::class);
+
+        return $ledger->summarize($ledger->invoicesFor($this->students->pluck('id'))->withoutGlobalScope('institution')->get())['total_balance'];
     }
 
     public function getUnreadNotifications(): int

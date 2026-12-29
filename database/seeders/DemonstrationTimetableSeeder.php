@@ -12,8 +12,12 @@ use Illuminate\Database\Seeder;
 
 class DemonstrationTimetableSeeder extends Seeder
 {
+    use \Database\Seeders\Concerns\RefusesProduction;
+
     public function run(): void
     {
+        $this->refuseInProduction();
+
         $student = Student::where('student_id', 'STU-2024-001')->firstOrFail();
         $lecturer = Lecturer::where('university_id', $student->university_id)
             ->whereHas('user', fn ($query) => $query->where('email', 'lecturer@edusyn.com'))

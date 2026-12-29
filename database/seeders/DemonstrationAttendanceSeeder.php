@@ -9,8 +9,12 @@ use Illuminate\Database\Seeder;
 
 class DemonstrationAttendanceSeeder extends Seeder
 {
+    use \Database\Seeders\Concerns\RefusesProduction;
+
     public function run(): void
     {
+        $this->refuseInProduction();
+
         $student = Student::where('student_id', 'STU-2024-001')->firstOrFail();
         $courses = Course::where('university_id', $student->university_id)
             ->whereIn('code', ['DEMO-TT-101', 'DEMO-TT-102', 'DEMO-TT-103'])

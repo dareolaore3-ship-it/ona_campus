@@ -1,33 +1,57 @@
 @extends('layouts.app')
-@section('title', 'Reports · ' . institution_name())
+@section('title', 'Platform reports · ' . brand_name())
+@php
+    $max = max(1, (int) collect($monthlyRegistrations)->max('count'));
+    $totals = ['students' => $universityStats->sum('students_count'), 'lecturers' => $universityStats->sum('lecturers_count'), 'departments' => $universityStats->sum('departments_count'), 'courses' => $universityStats->sum('courses_count')];
+@endphp
 @section('content')
-<div class="animate-fade-in">
-    <div class="page-header"><h1 class="page-title">System Reports</h1><p class="page-subtitle">Analytics and statistics</p></div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="card p-6">
-            <h3 class="font-semibold mb-4">University Statistics</h3>
-            @foreach($universityStats as $stat)
-                <div class="flex items-center justify-between p-3 rounded-lg bg-secondary-50 mb-2">
-                    <span class="text-sm text-secondary-700">{{ $stat->name }}</span>
-                    <div class="flex gap-4 text-xs text-secondary-500">
-                        <span>{{ $stat->students_count }} students</span>
-                        <span>{{ $stat->lecturers_count }} lecturers</span>
-                    </div>
+<div class="space-y-6">
+    <x-page-header eyebrow="Platform" title="Reports" :subtitle="'Size of every institution on ' . brand_name() . ' and new accounts over the last twelve months.'" />
+
+    <section aria-label="Platform totals" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <x-stat label="Institutions" :value="number_format($universityStats->count())" icon="building-2" />
+        <x-stat label="Students" :value="number_format($totals['students'])" icon="graduation-cap" />
+        <x-stat label="Lecturers" :value="number_format($totals['lecturers'])" icon="users" />
+        <x-stat label="Courses" :value="number_format($totals['courses'])" icon="book-open" />
+    </section>
+
+    <div class="grid gap-6 xl:grid-cols-[1.3fr_1fr] [&>*]:min-w-0">
+        <section aria-labelledby="inst-h">
+            <h2 id="inst-h" class="section-title mb-3">By institution</h2>
+            @if($universityStats->isEmpty())
+                <x-empty title="No institutions yet" icon="building-2" />
+            @else
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th scope="col">Institution</th><th scope="col" class="num">Students</th><th scope="col" class="num">Lecturers</th><th scope="col" class="num">Departments</th><th scope="col" class="num">Courses</th></tr></thead>
+                        <tbody>
+                            @foreach($universityStats->sortByDesc('students_count') as $stat)
+                                <tr><td class="font-medium text-ink">{{ $stat->name }}</td><td class="num">{{ number_format($stat->students_count) }}</td><td class="num">{{ number_format($stat->lecturers_count) }}</td><td class="num">{{ number_format($stat->departments_count) }}</td><td class="num">{{ number_format($stat->courses_count) }}</td></tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
-            @endforeach
-        </div>
-        <div class="card p-6">
-            <h3 class="font-semibold mb-4">Monthly Registrations</h3>
-            <div class="h-64"><canvas id="registrationChart"></canvas></div>
-        </div>
+            @endif
+        </section>
+
+        <section class="card" aria-labelledby="reg-h">
+            <div class="card-header"><h2 id="reg-h" class="card-title">New accounts per month</h2><span class="text-xs text-ink-muted">{{ number_format(collect($monthlyRegistrations)->sum('count')) }} in 12 months</span></div>
+            <div class="card-body">
+                @if(collect($monthlyRegistrations)->isEmpty())
+                    <p class="text-sm text-ink-muted">No accounts were created in the last twelve months.</p>
+                @else
+                    <ul class="space-y-2.5" role="list">
+                        @foreach($monthlyRegistrations as $row)
+                            <li class="grid grid-cols-[4.5rem_1fr_3rem] items-center gap-3 text-sm">
+                                <span class="text-ink-muted">{{ \Illuminate\Support\Carbon::createFromFormat('Y-m', $row->month)->format('M Y') }}</span>
+                                <span class="progress-track !h-2" role="presentation"><span class="progress-value block" style="width: {{ round($row->count / $max * 100) }}%"></span></span>
+                                <span class="text-right font-medium tabular-nums text-ink">{{ number_format($row->count) }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        </section>
     </div>
 </div>
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const data = @json($monthlyRegistrations);
-    window.initBarChart('registrationChart', data.map(d => d.month), data.map(d => d.count), 'Registrations');
-});
-</script>
-@endpush
 @endsection

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\ParentModel;
-use App\Models\Payment;
 use App\Models\Result;
 use App\Models\Student;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -35,14 +34,18 @@ final class ParentAcademicReportService
 
         $semesterMetrics = $this->metrics($results);
         $overallMetrics = $this->metrics($allPublished);
-        $payments = Payment::where('student_id', $approvedStudent->id)
-            ->where('academic_year', $academicYear)->where('semester', $semester)->latest()->get();
-        $paymentSummary = app(PaymentCalculationService::class)->summarize($payments);
+        // Single fee ledger: invoices for the period (session-wide invoices count for every semester).
+        $ledger = app(\App\Services\Finance\FeeLedger::class);
+        $payments = $ledger->invoicesFor([$approvedStudent->id])->withoutGlobalScope('institution')
+            ->where('academic_year', $academicYear)
+            ->where(fn ($q) => $q->where('semester', $semester)->orWhereNull('semester'))
+            ->with('items')->latest()->get();
+        $paymentSummary = $ledger->summarize($payments);
         $paymentStatus = $payments->isEmpty() ? 'No payment record' : ($paymentSummary['total_balance'] <= 0 ? 'Cleared' : 'Outstanding');
 
         return [
             'parent' => ['name' => $parent->user->name, 'email' => $parent->user->email],
-            'institution' => ['name' => $approvedStudent->university?->name ?? brand_name(), 'code' => $approvedStudent->university?->code],
+            'institution' => ['name' => $approvedStudent->university?->name ?? brand_name(), 'code' => $approvedStudent->university?->code, 'currency' => strtoupper($approvedStudent->university?->setting('currency') ?? 'NGN')],
             'student' => ['name' => $approvedStudent->user->name, 'student_id' => $approvedStudent->student_id, 'department' => $approvedStudent->department?->name, 'year' => $approvedStudent->year],
             'academic_period' => ['academic_year' => $academicYear, 'semester' => $semester],
             'registration' => [

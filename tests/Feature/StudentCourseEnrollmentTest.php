@@ -56,7 +56,8 @@ class StudentCourseEnrollmentTest extends TestCase
         $this->actingAs($student->user)->post(route('student.courses.enroll'), ['course_id' => $course->id])->assertRedirect();
         $this->assertDatabaseHas('enrollments', ['student_id' => $student->id, 'course_id' => $course->id, 'status' => 'enrolled']);
         $this->actingAs($student->user)->get(route('student.courses'))
-            ->assertOk()->assertSee('Course Registration Demonstration')->assertSee('Status: Enrolled');
+            ->assertOk()->assertSee('Course Registration Demonstration')
+            ->assertSee(route('student.enrollments.drop', \App\Models\Enrollment::where('student_id', $student->id)->where('course_id', $course->id)->firstOrFail()), false);
     }
 
     public function test_student_courses_page_displays_all_valid_current_enrollments_and_excludes_invalid_ones(): void

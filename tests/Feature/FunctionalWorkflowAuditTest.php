@@ -65,7 +65,7 @@ class FunctionalWorkflowAuditTest extends TestCase
         $enrollment = Enrollment::where('student_id', $student->id)->where('course_id', $course->id)->firstOrFail();
         $this->post(route('student.enrollments.drop', $enrollment))->assertRedirect()->assertSessionHas('success');
         $this->assertDatabaseHas('enrollments', ['id' => $enrollment->id, 'status' => 'dropped']);
-        $this->get(route('student.courses'))->assertOk()->assertSee('No enrolled courses');
+        $this->get(route('student.courses'))->assertOk()->assertSee('No registered courses yet');
     }
 
     public function test_student_registration_rejects_duplicates_and_ineligible_courses(): void
@@ -92,6 +92,29 @@ class FunctionalWorkflowAuditTest extends TestCase
         $this->assertDatabaseMissing('enrollments', ['student_id' => $student->id, 'course_id' => $ineligible->id]);
     }
 
+    public function test_demo_institution_keeps_direct_publishing_default(): void
+    {
+        [$studentUser] = $this->seedDemo();
+        $this->assertFalse((bool) $studentUser->university->setting('results_require_approval'));
+    }
+
+    public function test_lecturer_publish_only_submits_when_institution_requires_approval(): void
+    {
+        [, $lecturerUser, $student, $course] = $this->seedDemo();
+        $lecturerUser->university->putSettings(['results_require_approval' => true]);
+        Enrollment::create([
+            'student_id' => $student->id, 'course_id' => $course->id, 'lecturer_id' => $course->lecturer_id,
+            'semester' => '1', 'academic_year' => now()->year . '-' . (now()->year + 1),
+            'status' => 'enrolled', 'enrollment_date' => now(),
+        ]);
+        \App\Models\GradingScale::createFromPreset($course->university_id, 'school_percentage');
+        $period = ['academic_year' => now()->year . '-' . (now()->year + 1), 'semester' => '1'];
+        $this->actingAs($lecturerUser)->post(route('lecturer.gradebook.save', [$course] + $period), ['scores' => [$student->id => ['ca' => 32, 'exam' => 50]]])->assertSessionHas('success');
+        $result = Result::firstOrFail();
+        $this->post(route('lecturer.gradebook.submit', [$course] + $period))->assertSessionHas('success');
+        $this->assertDatabaseHas('results', ['id' => $result->id, 'status' => 'draft', 'approval_stage' => 'submitted']);
+    }
+
     public function test_lecturer_can_submit_update_and_publish_attendance_and_results(): void
     {
         [$studentUser, $lecturerUser, $student, $course] = $this->seedDemo();
@@ -116,26 +139,21 @@ class FunctionalWorkflowAuditTest extends TestCase
         $this->post(route('lecturer.attendance.store'), $attendanceData)->assertRedirect();
         $this->assertDatabaseHas('attendance', ['student_id' => $student->id, 'course_id' => $course->id, 'status' => 'excused']);
 
-        $resultData = [
-            'student_id' => $student->id, 'course_id' => $course->id, 'semester' => '1',
-            'academic_year' => now()->year . '-' . (now()->year + 1), 'assignment_score' => 80,
-            'midterm_score' => 75, 'final_score' => 85, 'credit_hours' => 3,
-        ];
-        $this->post(route('lecturer.results.store'), $resultData)->assertRedirect()->assertSessionHas('success');
+        \App\Models\GradingScale::createFromPreset($course->university_id, 'school_percentage');
+        $period = ['academic_year' => now()->year . '-' . (now()->year + 1), 'semester' => '1'];
+        $this->post(route('lecturer.gradebook.save', [$course] + $period), ['scores' => [$student->id => ['ca' => 32, 'exam' => 50]]])->assertRedirect()->assertSessionHas('success');
         $result = \App\Models\Result::firstOrFail();
         $this->assertSame('A', $result->grade);
-        $this->post(route('lecturer.results.publish'), ['result_ids' => [$result->id]])->assertRedirect()->assertSessionHas('success');
-        $this->assertDatabaseHas('results', ['id' => $result->id, 'status' => 'published']);
-
-        $this->actingAs($lecturerUser)->get(route('lecturer.results', ['course' => $course->id]))
-            ->assertOk()->assertSee('Enter results')->assertSee($student->student_id);
-        $resultData['assignment_score'] = 95;
-        $this->post(route('lecturer.results.store'), $resultData)->assertRedirect();
+        $this->actingAs($lecturerUser)->get(route('lecturer.gradebook', [$course] + $period))->assertOk()->assertSee($student->student_id);
+        $this->post(route('lecturer.gradebook.save', [$course] + $period), ['scores' => [$student->id => ['ca' => 38, 'exam' => 50]]])->assertRedirect();
         $this->assertSame(1, Result::where('student_id', $student->id)->where('course_id', $course->id)->count());
-        $this->assertSame('95.00', (string) Result::first()->assignment_score);
-
-        $resultData['final_score'] = 101;
-        $this->post(route('lecturer.results.store'), $resultData)->assertSessionHasErrors('final_score');
+        $this->assertSame('38.00', (string) Result::first()->ca_score);
+        $this->post(route('lecturer.gradebook.save', [$course] + $period), ['scores' => [$student->id => ['ca' => 38, 'exam' => 101]]])->assertSessionHasErrors();
+        $this->post(route('lecturer.gradebook.submit', [$course] + $period))->assertSessionHas('success');
+        $admin = \App\Models\User::where('university_id', $course->university_id)->whereHas('role', fn ($q) => $q->where('slug', 'university-admin'))->firstOrFail();
+        $this->actingAs($admin)->post(route('universityadmin.results.decide', [$course] + $period), ['action' => 'approve'])->assertSessionHas('success');
+        $this->post(route('universityadmin.results.decide', [$course] + $period), ['action' => 'publish'])->assertSessionHas('success');
+        $this->assertDatabaseHas('results', ['id' => $result->id, 'status' => 'published']);
         $this->actingAs($studentUser)->get(route('student.results'))->assertOk()->assertSee($course->name)->assertSee('A');
 
         $this->actingAs($lecturerUser)
@@ -183,11 +201,11 @@ class FunctionalWorkflowAuditTest extends TestCase
             'credits' => 3, 'year' => $student->year, 'semester' => $student->semester,
             'type' => 'core', 'hours_per_week' => 3, 'status' => 'active',
         ]);
-        $this->actingAs($lecturerUser)->post(route('lecturer.results.store'), [
-            'student_id' => $student->id, 'course_id' => $otherCourse->id, 'semester' => $student->semester,
-            'academic_year' => now()->year . '-' . (now()->year + 1), 'assignment_score' => 80,
-            'final_score' => 80, 'credit_hours' => 3,
+        $this->actingAs($lecturerUser)->post(route('lecturer.gradebook.save', [$otherCourse, 'academic_year' => now()->year . '-' . (now()->year + 1), 'semester' => $student->semester]), [
+            'scores' => [$student->id => ['ca' => 30, 'exam' => 50]],
         ])->assertForbidden();
+        // The retired quick-entry endpoint writes nothing either.
+        $this->post(route('lecturer.results.store'), ['student_id' => $student->id, 'course_id' => $otherCourse->id])->assertStatus(410);
         $this->assertDatabaseMissing('results', ['student_id' => $student->id, 'course_id' => $otherCourse->id]);
     }
 
@@ -226,7 +244,7 @@ class FunctionalWorkflowAuditTest extends TestCase
         $this->actingAs($admin)->post(route('universityadmin.timetable.store'), [
             'course_id' => $course->id, 'day' => 'Monday', 'start_time' => '10:00', 'end_time' => '12:00',
             'venue' => 'LT 1', 'academic_year' => now()->year . '-' . (now()->year + 1),
-        ])->assertStatus(422);
+        ])->assertSessionHasErrors('timetable');
         $this->assertSame(1, Timetable::count());
     }
 
@@ -250,9 +268,14 @@ class FunctionalWorkflowAuditTest extends TestCase
         $this->actingAs($studentUser)->get(route('student.parent-requests'))->assertOk()->assertSee('New Parent');
         $this->post(route('student.parent-requests.approve', $link))->assertRedirect()->assertSessionHas('success');
         $this->assertDatabaseHas('parent_child_links', ['id' => $link->id, 'status' => 'approved']);
+        // Student consent alone shares nothing: the institution must verify the relationship first.
+        $this->actingAs($parentUser)->get(route('parent.children.performance', $student))->assertForbidden();
+        $admin = User::where('email', 'university@edusync.com')->firstOrFail();
+        $this->actingAs($admin)->post(route('universityadmin.parent-links.verify', $link))->assertRedirect()->assertSessionHas('success');
+        $this->assertNotNull($link->fresh()->verified_at);
         $this->actingAs($parentUser)->get(route('parent.dashboard'))->assertOk()->assertSee($student->user->name);
         $this->get(route('parent.children.performance', $otherStudent))->assertForbidden();
-        $second = ParentChildLink::create(['parent_id' => $parentUser->parent->id, 'student_id' => $otherStudent->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]);
+        $second = ParentChildLink::create(['parent_id' => $parentUser->parent->id, 'student_id' => $otherStudent->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]);
         $this->get(route('parent.dashboard'))->assertOk()->assertSee($otherStudent->fresh()->user->name);
         $this->assertSame(2, $parentUser->parent->fresh()->students()->count());
         $this->assertNotNull($second->id);

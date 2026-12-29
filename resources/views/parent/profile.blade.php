@@ -1,21 +1,33 @@
 @extends('layouts.app')
-@section('title', 'Profile · ' . institution_name())
+@section('title', 'My profile · ' . institution_name())
+@php $user = auth()->user(); @endphp
 @section('content')
-<div class="animate-fade-in max-w-2xl mx-auto">
-    <div class="page-header"><h1 class="page-title">My Profile</h1><p class="page-subtitle">Manage your account</p></div>
-    <div class="card p-6">
-        <form method="POST" action="{{ route('parent.profile.update') }}" class="space-y-5">
-            @csrf @method('PUT')
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div><label class="form-label">Name</label><input type="text" name="name" value="{{ auth()->user()->name }}" class="form-input" required></div>
-                <div><label class="form-label">Phone</label><input type="tel" name="phone" value="{{ auth()->user()->phone }}" class="form-input"></div>
-                <div><label class="form-label">Occupation</label><input type="text" name="occupation" value="{{ $parent->occupation }}" class="form-input"></div>
-                <div><label class="form-label">Emergency Contact</label><input type="tel" name="emergency_contact" value="{{ $parent->emergency_contact }}" class="form-input"></div>
+<div class="space-y-8">
+    <x-page-header eyebrow="Settings" title="My profile" subtitle="How your institution can reach you about your children." />
+
+    <div class="max-w-4xl divide-y divide-line rounded-[var(--ona-radius)] border border-line bg-white">
+        <section class="grid gap-6 p-5 sm:p-6 md:grid-cols-[14rem_1fr]" aria-labelledby="details-h">
+            <div><h2 id="details-h" class="card-title">Contact details</h2><p class="mt-1 text-sm text-ink-muted">Shared only with staff at institutions where a student has approved your access.</p></div>
+            <form method="POST" action="{{ route('parent.profile.update') }}" class="space-y-5">
+                @csrf @method('PUT')
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div><x-input-label for="name" value="Full name" /><x-text-input id="name" name="name" type="text" :value="old('name', $user->name)" required autocomplete="name" /><x-input-error :messages="$errors->get('name')" /></div>
+                    <div><x-input-label for="phone" value="Phone" /><x-text-input id="phone" name="phone" type="tel" :value="old('phone', $user->phone)" autocomplete="tel" inputmode="tel" /><x-input-error :messages="$errors->get('phone')" /></div>
+                    <div><x-input-label for="occupation" value="Occupation" /><x-text-input id="occupation" name="occupation" type="text" :value="old('occupation', $parent->occupation)" autocomplete="organization-title" /><x-input-error :messages="$errors->get('occupation')" /></div>
+                    <div><x-input-label for="emergency_contact" value="Emergency contact number" /><x-text-input id="emergency_contact" name="emergency_contact" type="tel" :value="old('emergency_contact', $parent->emergency_contact)" inputmode="tel" /><x-input-error :messages="$errors->get('emergency_contact')" /></div>
+                </div>
+                <div><x-input-label for="address" value="Address" /><textarea id="address" name="address" rows="2" class="form-input" autocomplete="street-address">{{ old('address', $user->address) }}</textarea><x-input-error :messages="$errors->get('address')" /></div>
+                <button type="submit" class="btn-primary">Save details</button>
+            </form>
+        </section>
+        <section class="grid gap-6 p-5 sm:p-6 md:grid-cols-[14rem_1fr]" aria-labelledby="account-h">
+            <div><h2 id="account-h" class="card-title">Sign-in &amp; notifications</h2></div>
+            <div class="flex flex-wrap gap-3">
+                <a href="{{ route('profile.edit') }}" class="btn-secondary"><x-icon name="key-round" class="h-4 w-4" /> Email, password &amp; account</a>
+                <a href="{{ route('notifications.preferences') }}" class="btn-secondary"><x-icon name="bell" class="h-4 w-4" /> Notification preferences</a>
             </div>
-            <div><label class="form-label">Address</label><textarea name="address" rows="2" class="form-input">{{ auth()->user()->address }}</textarea></div>
-            <button type="submit" class="btn-primary">Update Profile</button>
-        </form>
+        </section>
+        @include('profile.partials.privacy-data')
     </div>
 </div>
-<div class="mt-6">@include('profile.partials.privacy-data')</div>
 @endsection

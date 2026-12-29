@@ -50,7 +50,27 @@ class CommunityController extends Controller
         $this->ensureVisible($discussion);
         abort_unless($discussion->status === 'active', 404);
         $discussion->incrementViews();
-        $discussion->load(['user', 'comments.user', 'comments.replies.user', 'reactions']);
+        $discussion->load(['user', 'comments.user']);
+        // Threads: each top-level reply with every reply beneath it (any depth) in order.
+        $byParent = $discussion->comments->groupBy(fn ($c) => (int) $c->parent_id);
+        $threads = $discussion->comments->whereNull('parent_id')->sortBy('id')->values()->map(function (Comment $top) use ($byParent) {
+            $descendants = collect();
+            $stack = [$top->id];
+            while ($stack) {
+                $id = array_shift($stack);
+                foreach ($byParent->get($id, collect()) as $child) {
+                    $descendants->push($child);
+                    $stack[] = $child->id;
+                }
+            }
+
+            return ['comment' => $top, 'replies' => $descendants->sortBy('id')->values()];
+        });
+        $me = auth()->id();
+        $reactions = [
+            'discussion' => Reaction::summaryFor($discussion->getMorphClass(), [$discussion->id], $me)[$discussion->id],
+            'comments' => Reaction::summaryFor((new Comment)->getMorphClass(), $discussion->comments->pluck('id')->all(), $me),
+        ];
 
         $relatedDiscussions = Discussion::active()
             ->visibleTo(auth()->user())
@@ -60,7 +80,7 @@ class CommunityController extends Controller
             ->limit(5)
             ->get();
 
-        return view('community.show', compact('discussion', 'relatedDiscussions'));
+        return view('community.show', compact('discussion', 'relatedDiscussions', 'threads', 'reactions'));
     }
 
     public function create()
@@ -139,23 +159,35 @@ class CommunityController extends Controller
     public function toggleReaction(Request $request)
     {
         $validated = $request->validate([
-            'type' => 'required|in:like,love,helpful,insightful,celebrate',
+            'type' => ['required', \Illuminate\Validation\Rule::in(array_keys(Reaction::TYPES))],
             'reactable_type' => 'required|in:discussion,comment',
             'reactable_id' => 'required|integer',
         ]);
 
+        // Only active discussions the user can see (their own institution); anything else is not found.
         $user = $request->user();
         $model = $validated['reactable_type'] === 'discussion'
             ? Discussion::active()->visibleTo($user)->findOrFail($validated['reactable_id'])
             : Comment::whereHas('discussion', fn ($query) => $query->active()->visibleTo($user))->findOrFail($validated['reactable_id']);
 
-        $result = Reaction::toggleReaction($validated['type'], $model, auth()->id());
+        $added = Reaction::toggleReaction($validated['type'], $model, $user->id);
+        $summary = Reaction::summaryFor($model->getMorphClass(), [$model->id], $user->id)[$model->id];
 
-        return response()->json([
-            'success' => true,
-            'added' => $result !== false,
-            'count' => $model->reactions()->count(),
-        ]);
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'added' => $added,
+                'type' => $validated['type'],
+                'count' => $summary['counts'][$validated['type']],
+                'counts' => $summary['counts'],
+                'mine' => $summary['mine'],
+            ]);
+        }
+
+        $discussionId = $model instanceof Discussion ? $model->id : $model->discussion_id;
+        $anchor = $model instanceof Comment ? '#comment-' . $model->id : '#d-title';
+
+        return redirect()->to(route('community.show', $discussionId) . $anchor);
     }
 
     public function markAsSolution(Comment $comment)

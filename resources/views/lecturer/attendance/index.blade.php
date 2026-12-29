@@ -1,26 +1,22 @@
 @extends('layouts.app')
 @section('title', 'Attendance · ' . institution_name())
 @section('content')
-<div class="animate-fade-in space-y-6">
-    <div class="page-header"><div><p class="eyebrow">TEACHING · PARTICIPATION</p><h1 class="page-title">Attendance workspace</h1><p class="page-subtitle">Load a course roster, mark participation, and review attendance history.</p></div></div>
-    <div class="card bg-surface-muted/60 p-5">
-        <x-section-heading title="Class context" description="Choose a course and date for the attendance workflow." />
-        <form method="GET" class="flex flex-wrap items-center gap-4">
-            <select name="course" class="form-input w-auto">
-                <option value="">All Courses</option>
-                @foreach($courses as $c)
-                    <option value="{{ $c->id }}" {{ request('course') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
-                @endforeach
-            </select>
-            <input type="date" name="date" value="{{ request('date', now()->format('Y-m-d')) }}" class="form-input w-auto">
-            <button type="submit" class="btn-primary btn-sm">Load attendance</button>
-        </form>
-    </div>
+<div class="space-y-6">
+    <x-page-header eyebrow="Teaching" title="Quick attendance" subtitle="Mark a whole class for a date in one go. For sessions with a start time and corrections history, use class registers.">
+        <a href="{{ route('lecturer.registers') }}" class="btn-secondary"><x-icon name="clipboard-list" class="h-4 w-4" /> Class registers</a>
+    </x-page-header>
+
+    <form method="GET" class="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end" aria-label="Choose class">
+        <div><label for="course" class="form-label">Course</label><select id="course" name="course" class="form-input"><option value="">Choose a course…</option>@foreach($courses as $c)<option value="{{ $c->id }}" @selected(request('course') == $c->id)>{{ $c->code }} · {{ $c->name }}</option>@endforeach</select></div>
+        <div><label for="date" class="form-label">Date</label><input id="date" type="date" name="date" value="{{ request('date', now()->format('Y-m-d')) }}" max="{{ now()->format('Y-m-d') }}" class="form-input"></div>
+        <button type="submit" class="btn-primary">Load class</button>
+    </form>
+
     @if($selectedCourse)
-        <div class="card overflow-hidden">
-            <div class="border-b border-border bg-surface-muted/60 p-5"><x-section-heading title="Mark attendance" :description="$selectedCourse->name . ' · ' . $selectedDate" /></div>
+        <section class="card" aria-labelledby="mark-h">
+            <div class="card-header"><h2 id="mark-h" class="card-title">Mark attendance · {{ $selectedCourse->code }} · {{ \Illuminate\Support\Carbon::parse($selectedDate)->format('D j M Y') }}</h2><span class="text-xs text-ink-muted">{{ $enrolledStudents->count() }} students · everyone starts as present</span></div>
             @if($enrolledStudents->isEmpty())
-                <x-campus-empty-state title="No enrolled students" description="There are no students currently enrolled in this course." icon="users" />
+                <div class="card-body"><x-empty title="No enrolled students" icon="users">Nobody is registered on this course for the current semester.</x-empty></div>
             @else
                 <form method="POST" action="{{ route('lecturer.attendance.store') }}">
                     @csrf
@@ -28,54 +24,49 @@
                     <input type="hidden" name="date" value="{{ $selectedDate }}">
                     <div class="overflow-x-auto">
                         <table class="data-table">
-                            <thead><tr><th>Student</th><th>Student ID</th><th>Status</th><th>Remarks</th></tr></thead>
+                            <thead><tr><th scope="col">Student</th><th scope="col">Status</th><th scope="col">Note</th></tr></thead>
                             <tbody>
                                 @foreach($enrolledStudents as $student)
                                     @php($record = $existingAttendance->get($student->id))
+                                    @php($current = $record?->status ?? 'present')
                                     <tr>
-                                        <td>{{ $student->user->name }}</td>
-                                        <td>{{ $student->student_id }}</td>
+                                        <td><span class="font-medium text-ink">{{ $student->user?->name }}</span><span class="block font-mono text-xs text-ink-muted">{{ $student->student_id }}</span><input type="hidden" name="attendance[{{ $loop->index }}][student_id]" value="{{ $student->id }}"></td>
                                         <td>
-                                            <select name="attendance[{{ $loop->index }}][status]" class="form-input">
-                                                @foreach(['present', 'absent', 'late', 'excused'] as $status)
-                                                    <option value="{{ $status }}" {{ ($record?->status ?? 'present') === $status ? 'selected' : '' }}>{{ ucfirst($status) }}</option>
+                                            <fieldset class="grid min-w-[10.5rem] grid-cols-2 gap-1 sm:flex sm:flex-wrap"><legend class="sr-only">Status for {{ $student->user?->name }}</legend>
+                                                @foreach(['present' => 'Present', 'late' => 'Late', 'absent' => 'Absent', 'excused' => 'Excused'] as $value => $label)
+                                                    <label class="relative cursor-pointer"><input type="radio" class="peer sr-only" name="attendance[{{ $loop->parent->index }}][status]" value="{{ $value }}" @checked($current === $value)><span class="chip w-full justify-center sm:w-auto peer-checked:border-primary-600 peer-checked:bg-primary-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500">{{ $label }}</span></label>
                                                 @endforeach
-                                            </select>
+                                            </fieldset>
                                         </td>
-                                        <td>
-                                            <input type="hidden" name="attendance[{{ $loop->index }}][student_id]" value="{{ $student->id }}">
-                                            <input type="text" name="attendance[{{ $loop->index }}][remarks]" value="{{ $record?->remarks }}" class="form-input" placeholder="Optional remarks">
-                                        </td>
+                                        <td><label class="sr-only" for="rem-{{ $student->id }}">Note for {{ $student->user?->name }}</label><input id="rem-{{ $student->id }}" type="text" name="attendance[{{ $loop->index }}][remarks]" value="{{ $record?->remarks }}" class="form-input min-w-[10rem]" placeholder="Optional"></td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
                     </div>
-                    <button type="submit" class="btn-primary m-5">Save attendance</button>
+                    <div class="flex items-center justify-between gap-3 border-t border-line px-5 py-4"><p class="text-xs text-ink-muted">Saving again for the same date updates the marks.</p><button type="submit" class="btn-primary shrink-0 whitespace-nowrap">Save attendance</button></div>
                 </form>
             @endif
-        </div>
+        </section>
     @endif
-    <div class="card overflow-hidden">
-        <div class="border-b border-border bg-surface-muted/60 p-5"><x-section-heading title="Attendance history" description="Previously recorded participation for your assigned courses." /></div><div class="overflow-x-auto">
-            <table class="data-table">
-                <thead><tr><th>Student</th><th>Course</th><th>Date</th><th>Status</th><th>Remarks</th></tr></thead>
-                <tbody>
-                    @forelse($attendance as $record)
-                        <tr>
-                            <td class="text-sm">{{ $record->student->user->name }}</td>
-                            <td class="text-sm">{{ $record->course->name }}</td>
-                            <td class="text-sm">{{ $record->date->format('M d, Y') }}</td>
-                            <td><span class="badge-{{ $record->getStatusColor() }}">{{ $record->getStatusLabel() }}</span></td>
-                            <td class="text-sm text-secondary-500">{{ $record->remarks ?? '-' }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="5" class="p-0"><x-campus-empty-state title="No attendance records" description="Recorded participation will appear here after attendance is saved." icon="calendar" /></td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        <div class="p-4">{{ $attendance->links() }}</div>
-    </div>
+
+    <section aria-labelledby="hist-h">
+        <h2 id="hist-h" class="section-title mb-3">Recently recorded</h2>
+        @if($attendance->isEmpty())
+            <x-empty title="No attendance recorded yet" icon="clipboard-check" />
+        @else
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead><tr><th scope="col">Date</th><th scope="col">Student</th><th scope="col">Course</th><th scope="col">Status</th><th scope="col">Note</th></tr></thead>
+                    <tbody>
+                        @foreach($attendance as $record)
+                            <tr><td class="whitespace-nowrap">{{ $record->date->format('j M Y') }}</td><td class="text-ink">{{ $record->student?->user?->name }}</td><td class="font-mono text-xs">{{ $record->course?->code }}</td><td><x-status-badge :status="$record->status" /></td><td class="text-ink-muted">{{ $record->remarks ?: '—' }}</td></tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            {{ $attendance->links() }}
+        @endif
+    </section>
 </div>
 @endsection

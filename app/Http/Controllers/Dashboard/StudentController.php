@@ -7,7 +7,6 @@ use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Attendance;
 use App\Models\Result;
-use App\Models\Payment;
 use App\Models\Notification;
 use App\Models\Announcement;
 use App\Models\Discussion;
@@ -76,9 +75,23 @@ class StudentController extends Controller
             ->latest('requested_at')
             ->get();
 
+        $calendar = app(\App\Services\Academic\AcademicCalendar::class);
+        $term = $calendar->currentTerm($student->university_id);
+        $registrationOpen = $calendar->registrationOpen($student->university_id);
+        $todayClasses = Timetable::with('course')->where('entry_type', 'class')
+            ->whereIn('course_id', $currentEnrollments->pluck('course_id'))
+            ->where('day', now()->format('l'))->orderBy('start_time')->get();
+        $invoiceBalance = \App\Models\Invoice::where('student_id', $student->id)->whereNull('cancelled_at')->get()->sum(fn ($i) => $i->balance());
+        $hasInvoices = \App\Models\Invoice::where('student_id', $student->id)->exists();
+        $pendingRegistrations = Enrollment::where('student_id', $student->id)->where('status', 'pending')->count();
+        $cgpa = app(\App\Services\Academic\GpaCalculator::class)->cgpa($student);
+        $scale = app(\App\Services\Academic\GradingService::class)->defaultScale($student->university_id);
+        $attendanceSummary = app(\App\Services\Academic\AttendanceService::class)->summary($student);
+
         $this->logActivity('viewed_dashboard', 'Student accessed dashboard');
 
         return view('dashboard.student', compact(
+            'term', 'registrationOpen', 'todayClasses', 'invoiceBalance', 'hasInvoices', 'pendingRegistrations', 'cgpa', 'scale', 'attendanceSummary',
             'stats',
             'currentEnrollments',
             'recentResults',
@@ -101,38 +114,26 @@ class StudentController extends Controller
             ->where('status', 'enrolled')
             ->where('semester', $student->semester)
             ->where('academic_year', $academicYear)
-            ->whereHas('course', fn ($query) => $query
-                ->where('university_id', $student->university_id)
-                ->where('department_id', $student->department_id)
-                ->where('year', $student->year)
-                ->where('semester', $student->semester)
-                ->where('status', 'active')
-                ->where(function ($sessionQuery) use ($academicYear) {
-                    $sessionQuery->whereNull('academic_year')->orWhere('academic_year', $academicYear);
-                }))
+            ->whereHas('course', fn ($query) => $query->where('university_id', $student->university_id))
             ->with(['course.lecturer.user', 'course.department'])
             ->latest()
             ->paginate(15);
 
-        $availableCourses = Course::where('university_id', $student->university_id)
-            ->where('department_id', $student->department_id)
-            ->where('year', $student->year)
-            ->where('semester', $student->semester)
-            ->where(function ($query) use ($academicYear) {
-                $query->whereNull('academic_year')->orWhere('academic_year', $academicYear);
-            })
-            ->where('status', 'active')
-            ->whereNotIn('id', function ($query) use ($student, $academicYear) {
-                $query->select('course_id')->from('enrollments')
-                    ->where('student_id', $student->id)
-                    ->where('status', 'enrolled')
-                    ->where('semester', $student->semester)
-                    ->where('academic_year', $academicYear);
-            })
+        $registration = app(\App\Services\Academic\CourseRegistrationService::class);
+        $taken = Enrollment::where('student_id', $student->id)->whereIn('status', ['enrolled', 'pending'])
+            ->where('semester', $student->semester)->where('academic_year', $academicYear)->pluck('course_id');
+        $availableCourses = $registration->availableQuery($student, $academicYear)
+            ->whereNotIn('id', $taken)
             ->with(['lecturer.user', 'department'])
+            ->orderBy('code')
             ->get();
+        $pending = Enrollment::with('course')->where('student_id', $student->id)->where('status', 'pending')
+            ->where('academic_year', $academicYear)->get();
+        $carryOvers = $registration->carryOverCourseIds($student);
+        $unitsRegistered = $registration->registeredUnits($student, $academicYear, (string) $student->semester);
+        $maxUnits = (int) ($student->university?->setting('max_credits_per_term') ?? 30);
 
-        return view('student.courses.index', compact('enrollments', 'availableCourses'));
+        return view('student.courses.index', compact('enrollments', 'availableCourses', 'pending', 'carryOvers', 'unitsRegistered', 'maxUnits', 'academicYear'));
     }
 
     public function enrollCourse(Request $request)
@@ -150,12 +151,10 @@ class StudentController extends Controller
 
         $course = Course::findOrFail($validated['course_id']);
 
-        if ($course->university_id !== $student->university_id
-            || $course->department_id !== $student->department_id
-            || $course->year !== $student->year
-            || $course->semester !== $student->semester
-            || ($course->academic_year !== null && $course->academic_year !== $academicYear)
-            || $course->status !== 'active') {
+        if ((int) $course->university_id !== (int) $student->university_id) {
+            abort(404);
+        }
+        if (! app(\App\Services\Academic\CourseRegistrationService::class)->eligible($student, $course, $academicYear)) {
             abort(403, 'You cannot enroll in this course.');
         }
 
@@ -168,6 +167,16 @@ class StudentController extends Controller
         if ($existing?->status === 'enrolled') {
             return $this->error('You are already enrolled in this course.');
         }
+        if ($existing?->status === 'pending') {
+            return $this->error('Your registration for this course is already awaiting approval.');
+        }
+
+        $registration = app(\App\Services\Academic\CourseRegistrationService::class);
+        if ($blockers = $registration->blockers($student, $course, $academicYear, (string) $student->semester)) {
+            return $this->error(implode(' ', $blockers));
+        }
+        $needsApproval = $registration->requiresApproval($student);
+        $status = $needsApproval ? 'pending' : 'enrolled';
 
         $enrolledCount = Enrollment::where('course_id', $course->id)
             ->where('semester', $student->semester)
@@ -179,7 +188,7 @@ class StudentController extends Controller
         }
 
         if ($existing) {
-            $existing->update(['status' => 'enrolled', 'enrollment_date' => now()]);
+            $existing->update(['status' => $status, 'enrollment_date' => now(), 'approved_by' => null, 'approved_at' => null, 'decision_note' => null]);
         } else {
             Enrollment::create([
                 'student_id' => $student->id,
@@ -187,9 +196,13 @@ class StudentController extends Controller
                 'lecturer_id' => $course->lecturer_id,
                 'semester' => $student->semester,
                 'academic_year' => $academicYear,
-                'status' => 'enrolled',
+                'status' => $status,
                 'enrollment_date' => now(),
             ]);
+        }
+
+        if ($needsApproval) {
+            return $this->success('Registration for ' . $course->name . ' submitted. It will count once your department approves it.');
         }
 
         // Update total credits
@@ -204,11 +217,18 @@ class StudentController extends Controller
     {
         $student = $this->getStudent();
 
-        if ($enrollment->student_id !== $student->id || $enrollment->status !== 'enrolled') {
+        if ($enrollment->student_id !== $student->id || ! in_array($enrollment->status, ['enrolled', 'pending'], true)) {
             abort(403);
         }
+        if (Result::where('student_id', $student->id)->where('course_id', $enrollment->course_id)->where('academic_year', $enrollment->academic_year)->where('semester', $enrollment->semester)->exists()) {
+            return $this->error('This course already has a result recorded and can no longer be dropped. Contact your department.');
+        }
+        $wasEnrolled = $enrollment->status === 'enrolled';
 
         $enrollment->update(['status' => 'dropped']);
+        if (! $wasEnrolled) {
+            return $this->success('Registration request withdrawn.');
+        }
 
         // Update total credits
         if ($enrollment->course) {
@@ -222,7 +242,7 @@ class StudentController extends Controller
 
     private function currentAcademicYear(): string
     {
-        return now()->year . '-' . (now()->year + 1);
+        return app(\App\Services\Academic\AcademicCalendar::class)->currentAcademicYear($this->getStudent()?->university_id);
     }
 
     public function attendance(Request $request)
@@ -296,29 +316,9 @@ class StudentController extends Controller
         return view('student.results.index', compact('results', 'gradeDistribution', 'performance'));
     }
 
-    public function timetable()
+    public function timetable(\App\Services\Academic\PersonalTimetable $timetable)
     {
-        $student = $this->getStudent();
-        $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-        $academicYear = $this->currentAcademicYear();
-        $schedule = Timetable::where('department_id', $student->department_id)
-            ->where('year', $student->year)
-            ->where('semester', $student->semester)
-            ->where('academic_year', $academicYear)
-            ->whereHas('course', fn ($query) => $query
-                ->where('university_id', $student->university_id)
-                ->where('department_id', $student->department_id)
-                ->where('year', $student->year)
-                ->where('semester', $student->semester)
-                ->where('status', 'active'))
-            ->whereHas('course.enrollments', fn ($query) => $query->where('student_id', $student->id)->where('status', 'enrolled')->whereColumn('semester', 'timetables.semester')->whereColumn('academic_year', 'timetables.academic_year'))
-            ->with(['course', 'lecturer.user'])
-            ->orderBy('start_time')
-            ->get()
-            ->groupBy('day');
-        $schedule = collect($days)->mapWithKeys(fn ($day) => [$day => $schedule->get($day, collect())]);
-
-        return view('student.timetable', compact('schedule', 'days', 'academicYear'));
+        return view('student.timetable', $timetable->forStudent($this->getStudent()));
     }
 
     public function parentRequests()
@@ -334,8 +334,8 @@ class StudentController extends Controller
         $link->update(['status' => 'approved', 'approved_at' => now(), 'rejected_at' => null, 'revoked_at' => null]);
         $this->updateConnectionNotification($link, 'approved');
         $this->logActivity('parent_access_granted', 'Student approved parent access', ParentChildLink::class, $link->id);
-        Notification::sendToUser($link->parent->user_id, 'Parent Connection Approved', 'Your parent connection is now active.', ['type' => 'success', 'category' => 'academic']);
-        return back()->with('success', 'Parent connection is now active.');
+        Notification::sendToUser($link->parent->user_id, 'Student approved your request', $link->verified_at ? 'Your parent connection is now active.' : 'The institution will verify your relationship before records are shared.', ['type' => 'success', 'category' => 'academic']);
+        return back()->with('success', $link->verified_at ? 'Parent connection is now active.' : 'Approved. The institution will verify the relationship before anything is shared.');
     }
 
     public function rejectParentRequest(ParentChildLink $link)
@@ -356,7 +356,7 @@ class StudentController extends Controller
     {
         $student = $this->getStudent();
         if ($link->student_id !== $student->id || $link->status !== 'approved') abort(403);
-        $link->update(['status' => 'rejected', 'rejected_at' => now(), 'revoked_at' => now(), 'approved_at' => null]);
+        $link->update(['status' => 'rejected', 'rejected_at' => now(), 'revoked_at' => now(), 'approved_at' => null, 'verified_at' => null, 'verified_by' => null]);
         Notification::sendToUser($link->parent->user_id, 'Parent Connection Ended', 'The student has withdrawn your access to their academic information.', ['type' => 'warning', 'category' => 'academic']);
         $this->logActivity('parent_access_revoked', 'Student withdrew parent access', ParentChildLink::class, $link->id);
         return back()->with('success', 'Parent access withdrawn. They can no longer see your records.');
@@ -379,7 +379,8 @@ class StudentController extends Controller
     public function payments()
     {
         $student = $this->getStudent();
-        $payments = Payment::where('student_id', $student->id)
+        $payments = app(\App\Services\Finance\FeeLedger::class)->invoicesFor([$student->id])
+            ->with(['items', 'payments'])
             ->latest()
             ->paginate(15);
 

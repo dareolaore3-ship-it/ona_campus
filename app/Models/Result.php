@@ -20,6 +20,8 @@ class Result extends Model
         'midterm_score',
         'final_score',
         'practical_score',
+        'ca_score',
+        'exam_score',
         'total_score',
         'grade',
         'credit_hours',
@@ -27,6 +29,17 @@ class Result extends Model
         'status',
         'remarks',
         'published_at',
+        'approval_stage',
+        'grading_scale_id',
+        'submitted_at',
+        'approved_by',
+        'approved_at',
+        'published_by',
+        'review_note',
+        'hod_approved_by',
+        'hod_approved_at',
+        'faculty_approved_by',
+        'faculty_approved_at',
     ];
 
     protected $casts = [
@@ -37,7 +50,21 @@ class Result extends Model
         'total_score' => 'decimal:2',
         'grade_points' => 'decimal:2',
         'published_at' => 'datetime',
+        'ca_score' => 'decimal:2',
+        'exam_score' => 'decimal:2',
+        'submitted_at' => 'datetime',
+        'approved_at' => 'datetime',
     ];
+
+    public function corrections(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ResultCorrection::class);
+    }
+
+    public function gradingScale(): BelongsTo
+    {
+        return $this->belongsTo(GradingScale::class);
+    }
 
     public function student(): BelongsTo
     {
@@ -65,11 +92,22 @@ class Result extends Model
             ->where('academic_year', now()->year . '-' . (now()->year + 1));
     }
 
+    /**
+     * Total from the gradebook split (CA + exam). The averaged four-component total is
+     * only a fallback for historical rows from the retired quick-entry page that were
+     * never moved into gradebook fields.
+     */
     public function calculateTotal(): void
     {
+        if ($this->ca_score !== null || $this->exam_score !== null) {
+            $this->total_score = round((float) $this->ca_score + (float) $this->exam_score, 2);
+            $this->calculateGrade();
+
+            return;
+        }
+
         $total = 0;
         $count = 0;
-
         foreach (['assignment_score', 'midterm_score', 'final_score', 'practical_score'] as $component) {
             if ($this->{$component} !== null) {
                 $total += $this->{$component};
@@ -84,6 +122,17 @@ class Result extends Model
     public function calculateGrade(): void
     {
         $score = $this->total_score ?? 0;
+
+        // Institution grading policy first; the legacy bands below apply only to
+        // institutions that have not configured a grading scale yet.
+        $scale = app(\App\Services\Academic\GradingService::class)->scaleForCourse($this->course_id);
+        if ($scale && ($band = $scale->gradeFor((float) $score))) {
+            $this->grade = $band['grade'];
+            $this->grade_points = $band['points'];
+            $this->grading_scale_id = $scale->id;
+
+            return;
+        }
 
         $gradeData = match(true) {
             $score >= 70 => ['A', 4.0],

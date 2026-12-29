@@ -32,9 +32,13 @@ return new class extends Migration
             $table->dropColumn('revoked_at');
         });
 
+        // Drop the foreign key first: on MySQL the composite index backs it.
+        Schema::table('discussions', function (Blueprint $table) {
+            $table->dropForeign(['university_id']);
+        });
         Schema::table('discussions', function (Blueprint $table) {
             $table->dropIndex(['university_id', 'status']);
-            $table->dropConstrainedForeignId('university_id');
+            $table->dropColumn('university_id');
         });
     }
 };

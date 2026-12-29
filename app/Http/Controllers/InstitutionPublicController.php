@@ -31,7 +31,21 @@ class InstitutionPublicController extends Controller
         $departments = $institution->departments()->withoutGlobalScope('institution')
             ->where('is_active', true)->orderBy('name')->get(['name', 'code', 'description']);
 
-        return view('institutions.show', compact('institution', 'events', 'departments'));
+        $programmes = \App\Models\Programme::withoutGlobalScope('institution')->with(['department' => fn ($q) => $q->withoutGlobalScope('institution')])
+            ->where('university_id', $institution->id)->where('is_active', true)->orderBy('name')->get();
+        $faculties = \App\Models\Faculty::withoutGlobalScope('institution')->where('university_id', $institution->id)->where('is_active', true)
+            ->withCount(['departments' => fn ($q) => $q->withoutGlobalScope('institution')])->orderBy('name')->get();
+        $news = Announcement::withoutGlobalScope('institution')->where('university_id', $institution->id)->where('is_public', true)
+            ->where('status', 'published')->latest('publish_at')->latest()->limit(3)->get();
+        $calendar = \App\Models\CalendarEntry::withoutGlobalScope('institution')->where('university_id', $institution->id)->where('is_public', true)
+            ->whereDate('starts_on', '>=', now()->subDays(7))->orderBy('starts_on')->limit(5)->get();
+        $admissionsOpen = (bool) $institution->setting('admissions_open') && $programmes->where('admissions_open', true)->isNotEmpty();
+        $alumniCount = \App\Models\AlumniProfile::withoutGlobalScope('institution')->where('university_id', $institution->id)->listed()->count();
+
+        return view('institutions.show', array_merge(
+            compact('institution', 'events', 'departments', 'faculties', 'calendar', 'alumniCount'),
+            InstitutionSiteController::homeData($institution)
+        ));
     }
 
     public function enquire(Request $request, string $slug)
@@ -56,6 +70,11 @@ class InstitutionPublicController extends Controller
         ]);
 
         return back()->with('success', 'Thank you. Your enquiry has been sent to ' . $institution->name . '.');
+    }
+
+    public static function publicInstitution(string $slug): University
+    {
+        return (new static)->findPublic($slug);
     }
 
     private function findPublic(string $slug): University

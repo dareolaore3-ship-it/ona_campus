@@ -1,28 +1,31 @@
 @extends('layouts.app')
 @section('title', 'Notifications · ' . institution_name())
 @section('content')
-<div class="animate-fade-in">
-    <div class="page-header"><h1 class="page-title">Notifications</h1><p class="page-subtitle">Your recent notifications</p></div>
-    <div class="card">
-        <div class="divide-y divide-secondary-100">
-            @forelse($notifications as $notification)
-                @php($notificationStatus = $notification->metadata['status'] ?? null)
-                <a href="{{ $notification->action_url ? route('student.notifications.open', $notification) : route('student.notifications') }}" class="block px-6 py-4 {{ !$notification->is_read ? 'bg-primary-50/40' : '' }}">
-                    <div class="flex items-start gap-3">
-                        <div class="w-8 h-8 rounded-lg bg-{{ $notification->getTypeColor() }}-100 flex items-center justify-center flex-shrink-0">
-                            <svg class="w-4 h-4 text-{{ $notification->getTypeColor() }}-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        </div>
-                        <div class="flex-1">
-                            <p class="text-sm font-medium text-secondary-800">{{ $notification->title }}</p>
-                            <p class="text-xs text-secondary-500 mt-0.5">{{ $notification->message }}</p>
-                            <p class="text-[10px] text-secondary-400 mt-1">{{ $notification->getTimeAgo() }} · {{ $notification->is_read ? 'Read' : 'Unread' }} @if($notificationStatus) · {{ ucfirst($notificationStatus) }} @endif</p>
-                        </div>
-                    </div>
-                </a>
-            @empty
-                <div class="px-6 py-12 text-center text-secondary-400">No notifications</div>
-            @endforelse
-        </div>
-    </div>
+<div class="space-y-6">
+    <x-page-header eyebrow="Inbox" title="Notifications" subtitle="Results, registration decisions, fees and messages that concern you.">
+        <a href="{{ route('notifications.preferences') }}" class="btn-ghost"><x-icon name="sliders-horizontal" class="h-4 w-4" /> Preferences</a>
+        <form method="POST" action="{{ route('notifications.read-all') }}">@csrf<button class="btn-secondary"><x-icon name="check" class="h-4 w-4" /> Mark all read</button></form>
+    </x-page-header>
+    @if($notifications->isEmpty())
+        <x-empty title="You're all caught up" icon="bell" />
+    @else
+        <ul class="card divide-y divide-line" role="list">
+            @foreach($notifications as $notification)
+                @php($status = $notification->metadata['status'] ?? null)
+                <li>
+                    <a href="{{ $notification->action_url ? route('student.notifications.open', $notification) : route('student.notifications') }}" class="flex items-start gap-4 px-5 py-4 hover:bg-paper {{ $notification->is_read ? '' : 'bg-primary-50/40' }}">
+                        <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full {{ $notification->is_read ? 'bg-transparent' : 'bg-accent-500' }}" aria-hidden="true"></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block font-medium text-ink">{{ $notification->title }}</span>
+                            <span class="block text-sm text-ink-soft">{{ $notification->message }}</span>
+                            <span class="mt-1 block text-xs text-ink-muted">{{ $notification->getTimeAgo() }}@if($status) · {{ ucfirst($status) }}@endif @unless($notification->is_read)<span class="sr-only">(unread)</span>@endunless</span>
+                        </span>
+                        @if($notification->action_url)<x-icon name="chevron-right" class="mt-1 h-4 w-4 text-ink-muted" />@endif
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+        {{ method_exists($notifications, 'links') ? $notifications->links() : '' }}
+    @endif
 </div>
 @endsection

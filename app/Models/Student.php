@@ -19,6 +19,7 @@ class Student extends Model
         'user_id',
         'university_id',
         'department_id',
+        'programme_id',
         'student_id',
         'year',
         'semester',
@@ -34,6 +35,16 @@ class Student extends Model
         'cgpa' => 'decimal:2',
         'academic_history' => 'json',
     ];
+
+    public function programme(): BelongsTo
+    {
+        return $this->belongsTo(Programme::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
 
     public function user(): BelongsTo
     {
@@ -65,9 +76,16 @@ class Student extends Model
         return $this->hasMany(Attendance::class);
     }
 
-    public function payments(): HasMany
+    /** Archived rows of the old recorded-payments ledger (read-only; see invoices()). */
+    public function legacyPayments(): HasMany
     {
-        return $this->hasMany(Payment::class);
+        return $this->hasMany(LegacyPayment::class);
+    }
+
+    /** Every payment on this student's invoices (the single fee ledger). */
+    public function feePayments(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
+    {
+        return $this->hasManyThrough(FeePayment::class, Invoice::class);
     }
 
     public function results(): HasMany
@@ -79,7 +97,9 @@ class Student extends Model
     {
         return $this->belongsToMany(ParentModel::class, 'parent_child_links', 'student_id', 'parent_id')
             ->wherePivot('status', 'approved')
-            ->withPivot('status', 'requested_at', 'approved_at')
+            ->wherePivotNotNull('verified_at')
+            ->wherePivotNull('revoked_at')
+            ->withPivot('status', 'relationship', 'requested_at', 'approved_at', 'verified_at')
             ->withTimestamps();
     }
 
@@ -90,36 +110,18 @@ class Student extends Model
         return $this->hasMany(AiInsight::class);
     }
 
+    /** Same formula as AttendanceService::tally(): excused excluded, late per institution rule. */
     public function getAttendanceRate(): float
     {
-        $total = $this->attendances()->count();
-        if ($total === 0) return 0;
-        $present = $this->attendances()->whereIn('status', ['present', 'excused'])->count();
-        return round(($present / $total) * 100, 1);
+        return (float) ($this->getAttendanceStats()['rate']);
     }
 
     public function getAttendanceStats(): array
     {
-        $total = $this->attendances()->count();
-        if ($total === 0) {
-            return [
-                'total' => 0,
-                'present' => 0,
-                'absent' => 0,
-                'late' => 0,
-                'excused' => 0,
-                'rate' => 0,
-            ];
-        }
+        $counts = $this->attendances()->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status')->all();
+        $tally = \App\Services\Academic\AttendanceService::tally($counts, (bool) ($this->university?->setting('late_counts_as_present') ?? true));
 
-        return [
-            'total' => $total,
-            'present' => $this->attendances()->where('status', 'present')->count(),
-            'absent' => $this->attendances()->where('status', 'absent')->count(),
-            'late' => $this->attendances()->where('status', 'late')->count(),
-            'excused' => $this->attendances()->where('status', 'excused')->count(),
-            'rate' => $this->getAttendanceRate(),
-        ];
+        return ['total' => $tally['total'], 'present' => $tally['present'], 'absent' => $tally['absent'], 'late' => $tally['late'], 'excused' => $tally['excused'], 'rate' => $tally['percentage'] ?? 0];
     }
 
     public function getCurrentEnrollments()
@@ -156,17 +158,9 @@ class Student extends Model
 
     public function getPaymentSummary(): array
     {
-        $totalDue = $this->payments()->sum('amount');
-        $totalPaid = $this->payments()->sum('paid_amount');
-        $totalBalance = max(0, $totalDue - $totalPaid);
-
-        return [
-            'total_due' => $totalDue,
-            'total_paid' => $totalPaid,
-            'balance' => $totalBalance,
-            'overdue_count' => $this->payments()->where('status', 'overdue')->count(),
-            'pending_count' => $this->payments()->where('status', 'pending')->count(),
-        ];
+        return app(\App\Services\Finance\FeeLedger::class)->summarize(
+            app(\App\Services\Finance\FeeLedger::class)->invoicesFor([$this->id])->withoutGlobalScope('institution')->get()
+        );
     }
 
     public function getGradeDistribution(): array

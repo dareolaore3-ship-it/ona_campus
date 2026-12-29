@@ -22,6 +22,7 @@ class Notification extends Model
         'read_at',
         'sender_id',
         'category',
+        'dedupe_key',
         'metadata',
     ];
 
