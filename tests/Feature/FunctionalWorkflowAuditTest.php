@@ -92,6 +92,31 @@ class FunctionalWorkflowAuditTest extends TestCase
         $this->assertDatabaseMissing('enrollments', ['student_id' => $student->id, 'course_id' => $ineligible->id]);
     }
 
+    public function test_demo_institution_keeps_direct_publishing_default(): void
+    {
+        [$studentUser] = $this->seedDemo();
+        $this->assertFalse((bool) $studentUser->university->setting('results_require_approval'));
+    }
+
+    public function test_lecturer_publish_only_submits_when_institution_requires_approval(): void
+    {
+        [, $lecturerUser, $student, $course] = $this->seedDemo();
+        $lecturerUser->university->putSettings(['results_require_approval' => true]);
+        Enrollment::create([
+            'student_id' => $student->id, 'course_id' => $course->id, 'lecturer_id' => $course->lecturer_id,
+            'semester' => '1', 'academic_year' => now()->year . '-' . (now()->year + 1),
+            'status' => 'enrolled', 'enrollment_date' => now(),
+        ]);
+        $this->actingAs($lecturerUser)->post(route('lecturer.results.store'), [
+            'student_id' => $student->id, 'course_id' => $course->id, 'semester' => '1',
+            'academic_year' => now()->year . '-' . (now()->year + 1), 'assignment_score' => 80,
+            'midterm_score' => 75, 'final_score' => 85, 'credit_hours' => 3,
+        ])->assertSessionHas('success');
+        $result = Result::firstOrFail();
+        $this->post(route('lecturer.results.publish'), ['result_ids' => [$result->id]])->assertSessionHas('success');
+        $this->assertDatabaseHas('results', ['id' => $result->id, 'status' => 'draft', 'approval_stage' => 'submitted']);
+    }
+
     public function test_lecturer_can_submit_update_and_publish_attendance_and_results(): void
     {
         [$studentUser, $lecturerUser, $student, $course] = $this->seedDemo();

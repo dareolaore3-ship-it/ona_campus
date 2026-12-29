@@ -9,7 +9,6 @@ use App\Models\Department;
 use App\Models\Faculty;
 use App\Models\FeeCategory;
 use App\Models\FeeStructure;
-use App\Models\GradingScale;
 use App\Models\Programme;
 use App\Models\Role;
 use App\Models\University;
@@ -21,7 +20,7 @@ use Illuminate\Database\Seeder;
 /**
  * Synthetic configuration for the demo institution so every new module can be
  * explored straight after `php artisan migrate --seed`: a current session and
- * term with registration open, a 5.0 grading scale, a faculty and programmes,
+ * term with registration open, a faculty and programmes,
  * fee structures, venues, calendar dates, and registrar/bursar demo accounts.
  * Contains no real people. Refuses to run in production.
  */
@@ -42,8 +41,9 @@ class PlatformDemoSeeder extends Seeder
             $institution->slug = \Illuminate\Support\Str::slug($institution->code ?: $institution->name);
         }
         $institution->update(['public_profile_enabled' => true, 'tagline' => $institution->tagline ?: 'A synthetic institution for exploring Ona Campus']);
+        // Policies stay on the platform defaults (e.g. lecturers publish results directly);
+        // the approval workflow is opt-in per institution from its settings page.
         $institution->putSettings([
-            'results_require_approval' => true,
             'registration_requires_approval' => false,
             'max_credits_per_term' => 24,
             'attendance_threshold' => 75,
@@ -60,9 +60,8 @@ class PlatformDemoSeeder extends Seeder
         }
         app(AcademicCalendar::class)->makeCurrent(AcademicTerm::withoutGlobalScopes()->where('academic_session_id', $session->id)->where('sequence', 1)->first()->load('session'));
 
-        if (! GradingScale::withoutGlobalScopes()->where('university_id', $institution->id)->exists()) {
-            GradingScale::createFromPreset($institution->id, 'five_point');
-        }
+        // No grading scale is seeded: the demo grades on the platform default until an
+        // administrator picks a preset (e.g. the Nigerian 5.0 scale) from Grading settings.
 
         $faculty = Faculty::withoutGlobalScopes()->firstOrCreate(['university_id' => $institution->id, 'name' => 'Faculty of Science and Technology'], ['code' => 'FST']);
         Department::withoutGlobalScopes()->where('university_id', $institution->id)->whereNull('faculty_id')->update(['faculty_id' => $faculty->id]);

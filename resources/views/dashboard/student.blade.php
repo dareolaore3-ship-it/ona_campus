@@ -27,8 +27,11 @@
 
     @if($pendingParentLinks->isNotEmpty())
         <section class="notice-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="parent-request-title">
-            <div><h2 id="parent-request-title" class="font-semibold">{{ $pendingParentLinks->count() }} {{ \Illuminate\Support\Str::plural('guardian', $pendingParentLinks->count()) }} asked to follow your progress</h2><p class="text-sm text-ink-muted">Nothing is shared until you approve. You can withdraw access at any time.</p></div>
-            <a href="{{ route('student.parent-requests') }}" class="btn-primary">Review requests</a>
+            <div>
+                <h2 id="parent-request-title" class="font-semibold">{{ $pendingParentLinks->count() > 1 ? 'Parent connection requests' : 'Parent connection request' }}</h2>
+                <p class="text-sm text-ink-muted">{{ $pendingParentLinks->pluck('parent.user.name')->filter()->join(', ', ' and ') }} {{ $pendingParentLinks->count() > 1 ? 'have' : 'has' }} asked to follow your progress. Nothing is shared until you approve, and you can withdraw access at any time.</p>
+            </div>
+            <a href="{{ route('student.parent-requests') }}" class="btn-primary shrink-0">{{ $pendingParentLinks->count() > 1 ? 'Review requests' : 'Review request' }}</a>
         </section>
     @endif
 
