@@ -90,7 +90,9 @@ class Student extends Model
     {
         return $this->belongsToMany(ParentModel::class, 'parent_child_links', 'student_id', 'parent_id')
             ->wherePivot('status', 'approved')
-            ->withPivot('status', 'requested_at', 'approved_at')
+            ->wherePivotNotNull('verified_at')
+            ->wherePivotNull('revoked_at')
+            ->withPivot('status', 'relationship', 'requested_at', 'approved_at', 'verified_at')
             ->withTimestamps();
     }
 

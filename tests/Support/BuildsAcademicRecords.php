@@ -44,7 +44,7 @@ trait BuildsAcademicRecords
 
     protected function linkParent(ParentModel $parent, Student $student): ParentChildLink
     {
-        return ParentChildLink::create(['parent_id' => $parent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]);
+        return ParentChildLink::create(['parent_id' => $parent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]);
     }
 
     protected function extraCourse(array $base, string $code, array $attributes = []): Course

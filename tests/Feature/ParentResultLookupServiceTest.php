@@ -107,6 +107,7 @@ class ParentResultLookupServiceTest extends TestCase
             'parent_id' => $parent->id,
             'student_id' => $student->id,
             'status' => $linkStatus,
+            'verified_at' => $linkStatus === 'approved' ? now() : null,
         ]);
 
         return [$parent, $student];

@@ -43,7 +43,9 @@ class ParentModel extends Model
                 fn ($query) => $query->whereRaw('1 = 0')
             )
             ->wherePivot('status', 'approved')
-            ->withPivot('status', 'requested_at', 'approved_at')
+            ->wherePivotNotNull('verified_at')
+            ->wherePivotNull('revoked_at')
+            ->withPivot('status', 'relationship', 'requested_at', 'approved_at', 'verified_at')
             ->withTimestamps();
     }
 

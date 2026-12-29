@@ -22,7 +22,7 @@ class ParentFeeTrackingTest extends TestCase
         foreach ($children as $child) {
             ParentChildLink::updateOrCreate(
                 ['parent_id' => $parent->id, 'student_id' => $child->id],
-                ['status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]
+                ['status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]
             );
         }
 

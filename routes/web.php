@@ -146,10 +146,11 @@ Route::middleware(['auth', 'role:university-admin'])
         Route::get('/attendance', [UniversityAdminController::class, 'attendanceOverview'])->name('attendance');
 
         // Timetable
-        Route::get('/timetable', [UniversityAdminController::class, 'timetable'])->name('timetable');
-        Route::post('/timetable', [UniversityAdminController::class, 'storeTimetable'])->name('timetable.store');
-        Route::put('/timetable/{timetable}', [UniversityAdminController::class, 'updateTimetable'])->name('timetable.update');
-        Route::delete('/timetable/{timetable}', [UniversityAdminController::class, 'destroyTimetable'])->name('timetable.destroy');
+        Route::get('/timetable', [\App\Http\Controllers\Academic\TimetableController::class, 'index'])->name('timetable');
+        Route::post('/timetable', [\App\Http\Controllers\Academic\TimetableController::class, 'store'])->name('timetable.store');
+        Route::get('/timetable/{timetable}/edit', [\App\Http\Controllers\Academic\TimetableController::class, 'edit'])->name('timetable.edit');
+        Route::put('/timetable/{timetable}', [\App\Http\Controllers\Academic\TimetableController::class, 'update'])->name('timetable.update');
+        Route::delete('/timetable/{timetable}', [\App\Http\Controllers\Academic\TimetableController::class, 'destroy'])->name('timetable.destroy');
         
         // Payments
         Route::get('/payments', [UniversityAdminController::class, 'paymentOverview'])->name('payments');
@@ -166,6 +167,9 @@ Route::middleware(['auth', 'role:university-admin'])
         // Parent–Student connections
         Route::get('/parent-connections', [UniversityAdminController::class, 'parentConnections'])->name('parent-connections');
         Route::post('/parent-connections', [UniversityAdminController::class, 'storeParentConnection'])->name('parent-connections.store');
+        Route::post('/parent-links/{link}/verify', [UniversityAdminController::class, 'verifyParentLink'])->name('parent-links.verify');
+        Route::post('/parent-links/{link}/reject', [UniversityAdminController::class, 'rejectParentLink'])->name('parent-links.reject');
+        Route::post('/parent-links/{link}/revoke', [UniversityAdminController::class, 'revokeParentLink'])->name('parent-links.revoke');
 
         // Events
         Route::get('/events', [EventController::class, 'adminIndex'])->name('events');
@@ -559,4 +563,86 @@ Route::middleware('auth')->group(function () {
     Route::get('/alumni/profile', [AlumniController::class, 'edit'])->name('alumni.profile');
     Route::put('/alumni/profile', [AlumniController::class, 'update'])->name('alumni.profile.update');
     Route::delete('/alumni/profile', [AlumniController::class, 'destroy'])->name('alumni.profile.destroy');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Campus services: library, accommodation, coursework, documents, support,
+| scholarships and public website content
+|--------------------------------------------------------------------------
+*/
+
+use App\Http\Controllers\Campus\ContentController;
+use App\Http\Controllers\Campus\DocumentController;
+use App\Http\Controllers\Campus\HostelController;
+use App\Http\Controllers\Campus\LibraryController;
+use App\Http\Controllers\Campus\SupportController;
+use App\Http\Controllers\Finance\ScholarshipController;
+use App\Http\Controllers\Teaching\CourseworkController;
+
+Route::middleware(['auth', 'role:university-admin'])->prefix('admin')->group(function () {
+    Route::get('/library', [LibraryController::class, 'index'])->name('library.index');
+    Route::post('/library/books', [LibraryController::class, 'storeBook'])->name('library.books.store');
+    Route::put('/library/books/{book}', [LibraryController::class, 'updateBook'])->name('library.books.update');
+    Route::post('/library/loans', [LibraryController::class, 'issue'])->name('library.issue');
+    Route::post('/library/loans/{loan}/return', [LibraryController::class, 'return'])->name('library.loans.return');
+
+    Route::get('/accommodation', [HostelController::class, 'index'])->name('accommodation.index');
+    Route::post('/accommodation/hostels', [HostelController::class, 'storeHostel'])->name('accommodation.hostels.store');
+    Route::post('/accommodation/hostels/{hostel}/rooms', [HostelController::class, 'storeRoom'])->name('accommodation.rooms.store');
+    Route::post('/accommodation/allocations', [HostelController::class, 'allocate'])->name('accommodation.allocate');
+    Route::post('/accommodation/allocations/{allocation}/vacate', [HostelController::class, 'vacate'])->name('accommodation.vacate');
+
+    Route::get('/website', [ContentController::class, 'index'])->name('content.index');
+    Route::post('/website/posts', [ContentController::class, 'store'])->name('content.posts.store');
+    Route::get('/website/posts/{post}/edit', [ContentController::class, 'edit'])->name('content.posts.edit');
+    Route::put('/website/posts/{post}', [ContentController::class, 'update'])->name('content.posts.update');
+    Route::delete('/website/posts/{post}', [ContentController::class, 'destroy'])->name('content.posts.destroy');
+    Route::post('/website/gallery', [ContentController::class, 'storeImage'])->name('content.gallery.store');
+    Route::delete('/website/gallery/{image}', [ContentController::class, 'destroyImage'])->name('content.gallery.destroy');
+});
+
+Route::middleware(['auth', 'role:university-admin,bursar'])->prefix('finance')->name('finance.')->group(function () {
+    Route::get('/scholarships', [ScholarshipController::class, 'index'])->name('scholarships');
+    Route::post('/scholarships', [ScholarshipController::class, 'store'])->name('scholarships.store');
+    Route::post('/scholarships/{scholarship}/toggle', [ScholarshipController::class, 'toggle'])->name('scholarships.toggle');
+    Route::post('/scholarships/award', [ScholarshipController::class, 'award'])->name('scholarships.award');
+});
+
+Route::middleware(['auth', 'role:lecturer'])->prefix('lecturer')->name('lecturer.')->group(function () {
+    Route::get('/coursework/{course}', [CourseworkController::class, 'lecturerCourse'])->name('coursework');
+    Route::post('/coursework/{course}/materials', [CourseworkController::class, 'storeMaterial'])->name('coursework.materials.store');
+    Route::delete('/coursework/materials/{material}', [CourseworkController::class, 'destroyMaterial'])->name('coursework.materials.destroy');
+    Route::post('/coursework/{course}/assignments', [CourseworkController::class, 'storeAssignment'])->name('coursework.assignments.store');
+    Route::get('/coursework/assignments/{assignment}', [CourseworkController::class, 'submissions'])->name('coursework.submissions');
+    Route::post('/coursework/submissions/{submission}/grade', [CourseworkController::class, 'grade'])->name('coursework.grade');
+});
+
+Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')->group(function () {
+    Route::get('/coursework', [CourseworkController::class, 'studentIndex'])->name('coursework.index');
+    Route::get('/coursework/{course}', [CourseworkController::class, 'studentCourse'])->name('coursework');
+    Route::post('/coursework/assignments/{assignment}/submit', [CourseworkController::class, 'submit'])->middleware('throttle:user-writes')->name('coursework.submit');
+});
+
+Route::middleware(['auth', 'role:student'])->get('/accommodation/mine', [HostelController::class, 'mine'])->name('accommodation.mine');
+
+Route::middleware(['auth', 'role:student,lecturer'])->group(function () {
+    Route::get('/coursework/materials/{material}/download', [CourseworkController::class, 'downloadMaterial'])->name('coursework.materials.download');
+    Route::get('/coursework/submissions/{submission}/download', [CourseworkController::class, 'downloadSubmission'])->name('coursework.submissions.download');
+});
+
+Route::middleware(['auth', 'institution.member'])->group(function () {
+    Route::get('/library/my-loans', [LibraryController::class, 'mine'])->name('library.mine');
+    Route::get('/library/catalogue', [LibraryController::class, 'catalogue'])->name('library.catalogue');
+
+    Route::get('/documents', [DocumentController::class, 'index'])->name('documents.index');
+    Route::post('/documents', [DocumentController::class, 'store'])->name('documents.store');
+    Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
+    Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])->name('documents.destroy');
+
+    Route::get('/support', [SupportController::class, 'index'])->name('support.index');
+    Route::post('/support', [SupportController::class, 'store'])->middleware('throttle:user-writes')->name('support.store');
+    Route::get('/support/{ticket}', [SupportController::class, 'show'])->name('support.show');
+    Route::post('/support/{ticket}/reply', [SupportController::class, 'reply'])->middleware('throttle:user-writes')->name('support.reply');
+    Route::post('/support/{ticket}/close', [SupportController::class, 'close'])->name('support.close');
 });

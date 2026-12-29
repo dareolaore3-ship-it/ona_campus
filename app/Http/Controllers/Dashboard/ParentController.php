@@ -144,7 +144,7 @@ class ParentController extends Controller
 
     public function requestChildLink(Request $request)
     {
-        $validated = $request->validate(['student_id' => 'required|string|max:100']);
+        $validated = $request->validate(['student_id' => 'required|string|max:100', 'relationship' => 'nullable|in:' . implode(',', array_keys(ParentChildLink::RELATIONSHIPS))]);
         $parent = $this->getParent();
         $institution = $parent->user->university;
         if (! $institution || ! $institution->allowsParentAccess()) {
@@ -161,16 +161,30 @@ class ParentController extends Controller
         }
         $link = ParentChildLink::firstOrCreate(
             ['parent_id' => $parent->id, 'student_id' => $student->id],
-            ['status' => 'pending', 'requested_at' => now()]
+            ['status' => 'pending', 'requested_at' => now(), 'relationship' => $validated['relationship'] ?? null]
         );
-        if ($link->status === 'approved') return back()->with('success', 'This child is already connected to your account.');
+        if ($link->isActive()) return back()->with('success', 'This child is already connected to your account.');
+        if ($link->status === 'approved') return back()->with('success', 'The student has approved this request. The institution still needs to verify the relationship before records are shared.');
+        if ($institution->parent_access_policy === 'admin_verification') {
+            $link->update(['status' => 'pending', 'requested_at' => now(), 'rejected_at' => null, 'relationship' => $validated['relationship'] ?? $link->relationship]);
+            $this->notifyVerifiers($institution->id, $link);
+            return back()->with('success', 'Request sent. The institution will verify your relationship with this student before any records are shared.');
+        }
         if ($link->status === 'pending') {
             if ($link->wasRecentlyCreated) Notification::sendToUser($student->user_id, 'Parent Connection Request', 'A parent account is requesting access to your academic information.', ['type' => 'info', 'category' => 'parent_connection', 'action_url' => route('student.parent-requests'), 'action_text' => 'View Request', 'metadata' => ['link_id' => $link->id, 'status' => 'pending']]);
-            return back()->with('success', 'Connection request sent successfully. Your child must approve this request before you can access academic information.');
+            return back()->with('success', 'Request sent. The student must approve it and the institution must verify your relationship before any records are shared.');
         }
         $link->update(['status' => 'pending', 'requested_at' => now(), 'approved_at' => null, 'rejected_at' => null]);
         Notification::sendToUser($student->user_id, 'Parent Connection Request', 'A parent account is requesting access to your academic information.', ['type' => 'info', 'category' => 'parent_connection', 'action_url' => route('student.parent-requests'), 'action_text' => 'View Request', 'metadata' => ['link_id' => $link->id, 'status' => 'pending']]);
-        return back()->with('success', 'Connection request sent successfully. Your child must approve this request before you can access academic information.');
+        return back()->with('success', 'Request sent. The student must approve it and the institution must verify your relationship before any records are shared.');
+    }
+
+    /** Tell the institution's administrators that a parent relationship awaits verification. */
+    private function notifyVerifiers(int $institutionId, ParentChildLink $link): void
+    {
+        $admins = \App\Models\User::where('university_id', $institutionId)->where('is_active', true)
+            ->whereHas('role', fn ($r) => $r->whereIn('slug', [\App\Models\Role::UNIVERSITY_ADMIN, \App\Models\Role::REGISTRAR]))->pluck('id');
+        app(\App\Services\Notifications\Notifier::class)->sendMany($admins, 'parent_connection', 'Parent relationship to verify', 'A parent has asked to be linked to a student. Verify the relationship before records are shared.', ['url' => route('universityadmin.parent-connections'), 'dedupe_key' => "parent-link-verify:{$link->id}:" . $link->requested_at?->timestamp]);
     }
 
     public function cancelChildLink(ParentChildLink $link)

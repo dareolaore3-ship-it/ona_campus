@@ -144,7 +144,7 @@ class BillingService
     private function notifyStudentAndGuardians(Student $student, string $title, string $message, string $key): void
     {
         $this->notifier->send($student->user_id, 'fees', $title, $message, ['url' => route('student.fees'), 'dedupe_key' => $key]);
-        $guardians = ParentChildLink::where('student_id', $student->id)->where('status', 'approved')->whereNull('revoked_at')
+        $guardians = ParentChildLink::where('student_id', $student->id)->active()
             ->join('parents', 'parents.id', '=', 'parent_child_links.parent_id')->pluck('parents.user_id');
         foreach ($guardians as $uid) {
             $this->notifier->send($uid, 'fees', $title, $student->user->name . ': ' . $message, ['url' => route('parent.fees'), 'dedupe_key' => $key . ':g']);

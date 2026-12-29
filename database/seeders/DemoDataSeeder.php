@@ -57,7 +57,7 @@ final class DemoDataSeeder extends Seeder
             }
             foreach ([1,2] as $n) {
                 DB::table('enrollments')->updateOrInsert(['student_id'=>$students[$n],'course_id'=>$course->id,'semester'=>$course->semester,'academic_year'=>$course->academic_year],['status'=>'enrolled','enrollment_date'=>$now->toDateString(),'updated_at'=>$now,'created_at'=>$now]);
-                DB::table('parent_child_links')->updateOrInsert(['parent_id'=>$parents[$n],'student_id'=>$students[$n]],['status'=>'approved','requested_at'=>$now,'approved_at'=>$now,'rejected_at'=>null,'updated_at'=>$now,'created_at'=>$now]);
+                DB::table('parent_child_links')->updateOrInsert(['parent_id'=>$parents[$n],'student_id'=>$students[$n]],['status'=>'approved','requested_at'=>$now,'approved_at'=>$now, 'verified_at' => $now,'rejected_at'=>null,'updated_at'=>$now,'created_at'=>$now]);
             }
             return ['students'=>2,'parents'=>2,'courses'=>1,'enrollments'=>2,'approved_parent_links'=>2];
         });

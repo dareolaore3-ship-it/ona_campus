@@ -171,7 +171,7 @@ class UserSeeder extends Seeder
         if ($student && !$parent->students->contains($student->id)) {
             ParentChildLink::updateOrCreate(
                 ['parent_id' => $parent->id, 'student_id' => $student->id],
-                ['status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]
+                ['status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]
             );
         }
 

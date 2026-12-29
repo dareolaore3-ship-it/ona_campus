@@ -44,7 +44,8 @@ class University extends Model
     ];
 
     public const PARENT_ACCESS_POLICIES = [
-        'student_consent' => 'Parents see records only after the student approves (recommended for adult learners)',
+        'student_consent' => 'The student approves the request, then an administrator verifies the relationship (recommended for adult learners)',
+        'admin_verification' => 'An administrator verifies the relationship; no student approval step (suited to schools with younger learners)',
         'disabled' => 'Parent access is switched off for this institution',
     ];
 
@@ -69,6 +70,10 @@ class University extends Model
         'student_id_prefix' => null,
         'currency' => 'NGN',
         'bank_payment_instructions' => null,
+        'notify_parents_attendance' => true,
+        'library_loan_days' => 14,
+        'library_fine_per_day' => 50,
+        'library_max_loans' => 4,
     ];
 
     public function setting(string $key, mixed $default = null): mixed

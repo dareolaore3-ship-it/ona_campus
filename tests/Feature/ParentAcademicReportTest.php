@@ -33,7 +33,7 @@ class ParentAcademicReportTest extends TestCase
         $parent = ParentModel::create(['user_id' => $parentUser->id, 'parent_id' => 'PAR-REPORT-001']);
         $studentUser = User::create(['role_id' => Role::where('slug', Role::STUDENT)->value('id'), 'university_id' => $university->id, 'name' => 'Report Student', 'email' => 'report.student@example.test', 'password' => 'password', 'is_active' => true]);
         $student = Student::create(['user_id' => $studentUser->id, 'university_id' => $university->id, 'department_id' => $department->id, 'student_id' => 'STU-REPORT-001', 'year' => '1', 'semester' => '1', 'enrollment_status' => 'active']);
-        ParentChildLink::create(['parent_id' => $parent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]);
+        ParentChildLink::create(['parent_id' => $parent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]);
         $year = now()->year . '-' . (now()->year + 1);
         foreach (range(1, 4) as $number) {
             $course = Course::create(['university_id' => $university->id, 'department_id' => $department->id, 'code' => "RPT {$number}01", 'name' => "Report Course {$number}", 'credits' => 3, 'year' => '1', 'semester' => '1', 'academic_year' => $year, 'type' => 'core', 'hours_per_week' => 3, 'status' => 'active']);
@@ -77,7 +77,7 @@ class ParentAcademicReportTest extends TestCase
         $otherParentUser = User::create(['role_id' => Role::where('slug', Role::PARENT)->value('id'), 'university_id' => $parent->user->university_id, 'name' => 'Other Parent', 'email' => 'other-parent@example.com', 'password' => 'password', 'is_active' => true]);
         $otherParent = ParentModel::create(['user_id' => $otherParentUser->id, 'parent_id' => 'PAR-OTHER-' . $otherParentUser->id]);
         ParentChildLink::where(['parent_id' => $parent->id, 'student_id' => $student->id])->delete();
-        ParentChildLink::create(['parent_id' => $otherParent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]);
+        ParentChildLink::create(['parent_id' => $otherParent->id, 'student_id' => $student->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]);
         $this->expectException(AuthorizationException::class);
         app(ParentAcademicReportService::class)->buildReport($parent, $student, $year, '1');
     }

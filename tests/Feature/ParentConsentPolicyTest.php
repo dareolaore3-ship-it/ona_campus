@@ -13,7 +13,7 @@ class ParentConsentPolicyTest extends TestCase
 
     private function approvedLink(array $set): ParentChildLink
     {
-        return ParentChildLink::create(['parent_id' => $set['parent']->id, 'student_id' => $set['student']->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]);
+        return ParentChildLink::create(['parent_id' => $set['parent']->id, 'student_id' => $set['student']->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]);
     }
 
     public function test_student_can_withdraw_consent_and_parent_loses_access_immediately(): void

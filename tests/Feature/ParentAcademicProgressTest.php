@@ -21,7 +21,7 @@ class ParentAcademicProgressTest extends TestCase
         $parent = ParentModel::whereHas('user', fn ($query) => $query->where('email', 'parent@edusync.com'))->firstOrFail();
         $children = Student::whereIn('student_id', ['STU-2024-001', 'STU-2024-002', 'STU-2024-003'])->get()->keyBy('student_id');
         foreach ($children as $child) {
-            ParentChildLink::updateOrCreate(['parent_id' => $parent->id, 'student_id' => $child->id], ['status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]);
+            ParentChildLink::updateOrCreate(['parent_id' => $parent->id, 'student_id' => $child->id], ['status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]);
         }
 
         foreach ($children as $child) {

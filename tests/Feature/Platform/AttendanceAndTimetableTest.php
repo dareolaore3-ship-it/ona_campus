@@ -92,12 +92,12 @@ class AttendanceAndTimetableTest extends TestCase
         $this->assertSame(2, Timetable::count());
 
         $other = $this->extraCourse($a, 'OTH'); // same lecturer and same level as the first course
-        $this->actingAs($a['admin'])->post(route('universityadmin.timetable.store'), array_merge($slot, ['venue' => 'Hall 9', 'start_time' => '10:00', 'end_time' => '12:00', 'course_id' => $other->id]))->assertStatus(422);
+        $this->actingAs($a['admin'])->post(route('universityadmin.timetable.store'), array_merge($slot, ['venue' => 'Hall 9', 'start_time' => '10:00', 'end_time' => '12:00', 'course_id' => $other->id]))->assertSessionHasErrors('timetable');
 
         // Exams clash by date, not weekday.
         $exam = ['entry_type' => 'exam', 'exam_date' => now()->addMonth()->toDateString(), 'day' => 'Monday', 'start_time' => '09:00', 'end_time' => '12:00', 'venue' => 'Exam Hall', 'academic_year' => $year];
         $this->post(route('universityadmin.timetable.store'), $exam + ['course_id' => $a['course']->id])->assertRedirect();
-        $this->post(route('universityadmin.timetable.store'), $exam + ['course_id' => $other->id])->assertStatus(422);
+        $this->post(route('universityadmin.timetable.store'), $exam + ['course_id' => $other->id])->assertSessionHasErrors('timetable');
         $this->post(route('universityadmin.timetable.store'), array_merge($exam, ['exam_date' => now()->addMonth()->addDay()->toDateString()]) + ['course_id' => $other->id])->assertRedirect();
     }
 }

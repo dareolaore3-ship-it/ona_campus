@@ -648,79 +648,7 @@ class UniversityAdminController extends Controller
         return $this->success('Lecturer assigned successfully.');
     }
 
-    public function timetable()
-    {
-        $universityId = $this->getUniversityId();
-        $timetables = Timetable::with(['course', 'lecturer.user', 'department'])
-            ->whereHas('course', fn ($query) => $query->where('university_id', $universityId))
-            ->latest()->paginate(20);
-        $courses = Course::where('university_id', $universityId)->whereNotNull('lecturer_id')->get();
-        return view('admin.timetable.index', compact('timetables', 'courses'));
-    }
-
-    public function storeTimetable(Request $request)
-    {
-        $data = $this->validateTimetable($request);
-        $this->ensureTimetableHasNoConflict($data);
-        Timetable::create($data);
-        return $this->success('Timetable entry created successfully.', 'universityadmin.timetable');
-    }
-
-    public function updateTimetable(Request $request, Timetable $timetable)
-    {
-        if ($timetable->course->university_id !== $this->getUniversityId()) abort(403);
-        $data = $this->validateTimetable($request);
-        $this->ensureTimetableHasNoConflict($data, $timetable->id);
-        $timetable->update($data);
-        return $this->success('Timetable entry updated successfully.', 'universityadmin.timetable');
-    }
-
-    public function destroyTimetable(Timetable $timetable)
-    {
-        if ($timetable->course->university_id !== $this->getUniversityId()) abort(403);
-        $timetable->delete();
-        return $this->success('Timetable entry deleted successfully.', 'universityadmin.timetable');
-    }
-
-    private function validateTimetable(Request $request): array
-    {
-        $data = $request->validate([
-            'course_id' => 'required|exists:courses,id', 'day' => 'required|in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday',
-            'start_time' => 'required|date_format:H:i', 'end_time' => 'required|date_format:H:i|after:start_time',
-            'venue' => 'required|string|max:255', 'academic_year' => ['required', 'regex:/^\d{4}-\d{4}$/'],
-            'entry_type' => 'nullable|in:class,exam', 'exam_date' => 'required_if:entry_type,exam|nullable|date',
-        ]);
-        $data['entry_type'] = $data['entry_type'] ?? 'class';
-        if ($data['entry_type'] === 'class') {
-            $data['exam_date'] = null;
-        }
-        $course = Course::whereKey($data['course_id'])->where('university_id', $this->getUniversityId())->firstOrFail();
-        if ($course->academic_year !== null && $course->academic_year !== $data['academic_year']) {
-            abort(422, 'The timetable academic session must match the course.');
-        }
-        return $data + ['lecturer_id' => $course->lecturer_id, 'department_id' => $course->department_id, 'year' => $course->year, 'semester' => $course->semester];
-    }
-
-    private function ensureTimetableHasNoConflict(array $data, ?int $ignoreId = null): void
-    {
-        $conflicts = app(\App\Services\Academic\TimetableConflictService::class)->conflicts($this->getUniversityId(), $data, $ignoreId);
-        if ($conflicts) {
-            abort(422, 'This timetable entry conflicts with an existing course, lecturer, or venue. ' . implode(' ', $conflicts));
-        }
-    }
-
-    /** @deprecated replaced by TimetableConflictService (that check was not scoped to the institution). */
-    private function legacyTimetableConflict(array $data, ?int $ignoreId = null): void
-    {
-        $query = Timetable::where('day', $data['day'])->where('academic_year', $data['academic_year'])
-            ->where(function ($query) use ($data) {
-                $query->where('start_time', '<', $data['end_time'])->where('end_time', '>', $data['start_time']);
-            });
-        if ($ignoreId) $query->whereKeyNot($ignoreId);
-        if ($query->where(function ($query) use ($data) {
-            $query->where('course_id', $data['course_id'])->orWhere('lecturer_id', $data['lecturer_id'])->orWhere('venue', $data['venue']);
-        })->exists()) abort(422, 'This timetable entry conflicts with an existing course, lecturer, or venue.');
-    }
+    // Timetable management moved to App\Http\Controllers\Academic\TimetableController.
 
     private function nextIdentifier(string $prefix, string $model, string $column): string
     {
@@ -775,7 +703,56 @@ class UniversityAdminController extends Controller
             ->limit(100)
             ->get();
 
-        return view('admin.parent-connections.index', compact('parents', 'students', 'parentSearch', 'studentSearch'));
+        $linkScope = fn ($q) => $q->whereHas('student', fn ($s) => $s->where('university_id', $universityId));
+        $pending = ParentChildLink::with(['parent.user', 'student.user'])->where($linkScope)
+            ->whereNull('verified_at')->whereNull('revoked_at')->whereIn('status', ['pending', 'approved'])
+            ->latest('requested_at')->get();
+        $active = ParentChildLink::with(['parent.user', 'student.user', 'verifier'])->where($linkScope)->active()->latest('verified_at')->limit(100)->get();
+        $policy = auth()->user()->university?->parent_access_policy;
+
+        return view('admin.parent-connections.index', compact('parents', 'students', 'parentSearch', 'studentSearch', 'pending', 'active', 'policy'));
+    }
+
+    /** Verify a parent's relationship to a student. Data is shared only once the link is also approved. */
+    public function verifyParentLink(ParentChildLink $link)
+    {
+        abort_unless($link->student && (int) $link->student->university_id === $this->getUniversityId(), 404);
+        abort_if($link->revoked_at !== null || $link->status === 'rejected', 422, 'This request was withdrawn or rejected.');
+        $policy = auth()->user()->university?->parent_access_policy;
+        $data = ['verified_at' => now(), 'verified_by' => auth()->id()];
+        if ($policy === 'admin_verification') {
+            $data += ['status' => 'approved', 'approved_at' => $link->approved_at ?? now()];
+        }
+        $link->update($data);
+        $message = $link->fresh()->isActive()
+            ? "Your connection to {$link->student->user->name} has been verified. You can now see their records."
+            : 'The institution verified your relationship. The student still needs to approve your request.';
+        Notification::sendToUser($link->parent->user_id, 'Parent relationship verified', $message, ['type' => 'success', 'category' => 'parent_connection']);
+        $this->logActivity('parent_link_verified', "Verified parent {$link->parent_id} for student {$link->student_id}", ParentChildLink::class, $link->id);
+
+        return back()->with('success', 'Relationship verified.');
+    }
+
+    public function rejectParentLink(Request $request, ParentChildLink $link)
+    {
+        abort_unless($link->student && (int) $link->student->university_id === $this->getUniversityId(), 404);
+        $request->validate(['reason' => 'required|string|max:500']);
+        $link->update(['status' => 'rejected', 'rejected_at' => now(), 'verified_at' => null, 'verified_by' => null]);
+        Notification::sendToUser($link->parent->user_id, 'Parent link not verified', 'The institution could not verify your relationship: ' . $request->input('reason'), ['type' => 'warning', 'category' => 'parent_connection']);
+        $this->logActivity('parent_link_rejected', "Rejected parent {$link->parent_id} for student {$link->student_id}: " . $request->input('reason'), ParentChildLink::class, $link->id);
+
+        return back()->with('success', 'Request rejected and the parent informed.');
+    }
+
+    /** End an active link (for example a court order or a guardian change). */
+    public function revokeParentLink(Request $request, ParentChildLink $link)
+    {
+        abort_unless($link->student && (int) $link->student->university_id === $this->getUniversityId(), 404);
+        $request->validate(['reason' => 'required|string|max:500']);
+        $link->update(['status' => 'rejected', 'revoked_at' => now(), 'verified_at' => null, 'verified_by' => null]);
+        $this->logActivity('parent_link_revoked', "Revoked parent {$link->parent_id} for student {$link->student_id}: " . $request->input('reason'), ParentChildLink::class, $link->id);
+
+        return back()->with('success', 'Parent access ended.');
     }
 
     public function storeParentConnection(Request $request)
@@ -801,14 +778,18 @@ class UniversityAdminController extends Controller
             'student_id' => $student->id,
         ]);
 
-        if ($link->exists && $link->status === 'approved') {
+        if ($link->exists && $link->isActive()) {
             return back()->with('success', 'This parent and student are already connected.');
         }
 
+        // An administrator creating the link is also verifying the relationship.
         $data = [
             'status' => 'approved',
             'requested_at' => $link->requested_at ?? now(),
             'approved_at' => now(),
+            'verified_at' => now(),
+            'verified_by' => auth()->id(),
+            'revoked_at' => null,
         ];
         if (Schema::hasColumn('parent_child_links', 'rejected_at')) {
             $data['rejected_at'] = null;

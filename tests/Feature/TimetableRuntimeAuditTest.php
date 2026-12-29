@@ -78,7 +78,7 @@ class TimetableRuntimeAuditTest extends TestCase
 
         $this->actingAs($admin)->post(route('universityadmin.timetable.store'), [
             'course_id' => $course->id, 'day' => 'Monday', 'start_time' => '09:00', 'end_time' => '10:00', 'venue' => 'Mismatch Hall', 'academic_year' => '2027-2028',
-        ])->assertStatus(422);
+        ])->assertSessionHasErrors('academic_year');
     }
 
     public function test_student_timetable_requires_matching_enrollment_semester_and_session(): void

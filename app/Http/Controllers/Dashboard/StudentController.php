@@ -369,8 +369,8 @@ class StudentController extends Controller
         $link->update(['status' => 'approved', 'approved_at' => now(), 'rejected_at' => null, 'revoked_at' => null]);
         $this->updateConnectionNotification($link, 'approved');
         $this->logActivity('parent_access_granted', 'Student approved parent access', ParentChildLink::class, $link->id);
-        Notification::sendToUser($link->parent->user_id, 'Parent Connection Approved', 'Your parent connection is now active.', ['type' => 'success', 'category' => 'academic']);
-        return back()->with('success', 'Parent connection is now active.');
+        Notification::sendToUser($link->parent->user_id, 'Student approved your request', $link->verified_at ? 'Your parent connection is now active.' : 'The institution will verify your relationship before records are shared.', ['type' => 'success', 'category' => 'academic']);
+        return back()->with('success', $link->verified_at ? 'Parent connection is now active.' : 'Approved. The institution will verify the relationship before anything is shared.');
     }
 
     public function rejectParentRequest(ParentChildLink $link)
@@ -391,7 +391,7 @@ class StudentController extends Controller
     {
         $student = $this->getStudent();
         if ($link->student_id !== $student->id || $link->status !== 'approved') abort(403);
-        $link->update(['status' => 'rejected', 'rejected_at' => now(), 'revoked_at' => now(), 'approved_at' => null]);
+        $link->update(['status' => 'rejected', 'rejected_at' => now(), 'revoked_at' => now(), 'approved_at' => null, 'verified_at' => null, 'verified_by' => null]);
         Notification::sendToUser($link->parent->user_id, 'Parent Connection Ended', 'The student has withdrawn your access to their academic information.', ['type' => 'warning', 'category' => 'academic']);
         $this->logActivity('parent_access_revoked', 'Student withdrew parent access', ParentChildLink::class, $link->id);
         return back()->with('success', 'Parent access withdrawn. They can no longer see your records.');

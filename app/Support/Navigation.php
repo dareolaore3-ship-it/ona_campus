@@ -52,9 +52,16 @@ class Navigation
                 ]],
                 ['Operations', [
                     ['Finance', 'finance.index', 'wallet', 'finance.*'],
+                    ['Library', 'library.index', 'library', 'library.*'],
+                    ['Accommodation', 'accommodation.index', 'bed-double', 'accommodation.*'],
+                    ['Documents', 'documents.index', 'files', 'documents.*'],
+                    ['Support desk', 'support.index', 'life-buoy', 'support.*'],
+                ]],
+                ['Communication', [
                     ['Announcements', 'universityadmin.announcements', 'megaphone'],
                     ['Events', 'universityadmin.events', 'calendar-days'],
-                    ['Enquiries', 'universityadmin.enquiries', 'mail'],
+                    ['Website content', 'content.index', 'newspaper', 'content.*'],
+                    ['Public enquiries', 'universityadmin.enquiries', 'mail'],
                 ]],
                 ['Institution', [
                     ['Public profile', 'universityadmin.institution.edit', 'globe'],
@@ -67,12 +74,16 @@ class Navigation
                 ['Records', [
                     ['Applications', 'registry.admissions', 'user-plus', 'registry.admissions*'],
                     ['Registration approvals', 'registry.registrations', 'list-checks'],
+                    ['Documents', 'documents.index', 'files', 'documents.*'],
+                    ['Support desk', 'support.index', 'life-buoy', 'support.*'],
                 ]],
             ],
             Role::BURSAR => [
                 [null, [['Finance overview', 'finance.index', 'layout-dashboard'], ['Notifications', 'notifications.index', 'bell', 'notifications.*']]],
                 ['Fees', [
                     ['Fee setup', 'finance.setup', 'coins'],
+                    ['Scholarships & discounts', 'finance.scholarships', 'award', 'finance.scholarships*'],
+                    ['Support desk', 'support.index', 'life-buoy', 'support.*'],
                 ]],
             ],
             Role::LECTURER => [
@@ -85,11 +96,13 @@ class Navigation
                     ['Calendar', 'calendar', 'calendar-days'],
                 ]],
                 ['Connect', [['Messages', 'lecturer.messages', 'message-square'], ['Community', 'community.index', 'users', 'community.*']]],
+                ['Resources', [['Library', 'library.catalogue', 'library', 'library.*'], ['Documents', 'documents.index', 'files', 'documents.*'], ['Help & support', 'support.index', 'life-buoy', 'support.*']]],
             ],
             Role::STUDENT => [
                 [null, [['Overview', 'student.dashboard', 'layout-dashboard'], ['Notifications', 'notifications.index', 'bell', 'notifications.*']]],
                 ['Learning', [
                     [$school ? 'Subjects' : 'Courses & registration', 'student.courses', 'book-open'],
+                    ['Coursework', 'student.coursework.index', 'clipboard-list', 'student.coursework*'],
                     ['Timetable', 'student.timetable', 'calendar-range'],
                     ['Attendance', 'student.attendance.summary', 'clipboard-check', 'student.attendance*'],
                     ['Results', 'student.results', 'award'],
@@ -100,6 +113,10 @@ class Navigation
                 ['Account', [
                     ['Fees & payments', 'student.fees', 'wallet', 'student.fees*'],
                     ['Parent access', 'student.parent-requests', 'heart-handshake'],
+                    ['Accommodation', 'accommodation.mine', 'bed-double'],
+                    ['Library', 'library.mine', 'library', 'library.*'],
+                    ['Documents', 'documents.index', 'files', 'documents.*'],
+                    ['Help & support', 'support.index', 'life-buoy', 'support.*'],
                     ['Community', 'community.index', 'users', 'community.*'],
                 ]],
             ],
@@ -111,7 +128,7 @@ class Navigation
                     ['Attendance', 'parent.attendance-reports', 'clipboard-check'],
                     ['Fees & payments', 'parent.fees', 'wallet', 'parent.fees*'],
                 ]],
-                ['Connect', [['Contact school', 'parent.teacher-communication', 'message-square'], ['Community', 'parent.community', 'users']]],
+                ['Connect', [['Help & support', 'support.index', 'life-buoy', 'support.*'], ['Message a teacher', 'parent.teacher-communication', 'message-square'], ['Documents', 'documents.index', 'files', 'documents.*'], ['Community', 'parent.community', 'users']]],
             ],
             Role::HOD, Role::FACULTY_OFFICER, Role::DEPARTMENT_OFFICER => [
                 [null, [['Overview', str_replace('-', '.', $slug) . '.dashboard', 'layout-dashboard']]],

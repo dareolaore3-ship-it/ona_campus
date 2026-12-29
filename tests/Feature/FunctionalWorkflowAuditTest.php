@@ -251,7 +251,7 @@ class FunctionalWorkflowAuditTest extends TestCase
         $this->actingAs($admin)->post(route('universityadmin.timetable.store'), [
             'course_id' => $course->id, 'day' => 'Monday', 'start_time' => '10:00', 'end_time' => '12:00',
             'venue' => 'LT 1', 'academic_year' => now()->year . '-' . (now()->year + 1),
-        ])->assertStatus(422);
+        ])->assertSessionHasErrors('timetable');
         $this->assertSame(1, Timetable::count());
     }
 
@@ -275,9 +275,14 @@ class FunctionalWorkflowAuditTest extends TestCase
         $this->actingAs($studentUser)->get(route('student.parent-requests'))->assertOk()->assertSee('New Parent');
         $this->post(route('student.parent-requests.approve', $link))->assertRedirect()->assertSessionHas('success');
         $this->assertDatabaseHas('parent_child_links', ['id' => $link->id, 'status' => 'approved']);
+        // Student consent alone shares nothing: the institution must verify the relationship first.
+        $this->actingAs($parentUser)->get(route('parent.children.performance', $student))->assertForbidden();
+        $admin = User::where('email', 'university@edusync.com')->firstOrFail();
+        $this->actingAs($admin)->post(route('universityadmin.parent-links.verify', $link))->assertRedirect()->assertSessionHas('success');
+        $this->assertNotNull($link->fresh()->verified_at);
         $this->actingAs($parentUser)->get(route('parent.dashboard'))->assertOk()->assertSee($student->user->name);
         $this->get(route('parent.children.performance', $otherStudent))->assertForbidden();
-        $second = ParentChildLink::create(['parent_id' => $parentUser->parent->id, 'student_id' => $otherStudent->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now()]);
+        $second = ParentChildLink::create(['parent_id' => $parentUser->parent->id, 'student_id' => $otherStudent->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now()]);
         $this->get(route('parent.dashboard'))->assertOk()->assertSee($otherStudent->fresh()->user->name);
         $this->assertSame(2, $parentUser->parent->fresh()->students()->count());
         $this->assertNotNull($second->id);

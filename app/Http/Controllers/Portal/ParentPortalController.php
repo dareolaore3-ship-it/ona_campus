@@ -23,7 +23,7 @@ class ParentPortalController extends Controller
         $parent = auth()->user()->parent;
         abort_unless($parent, 403, 'Parent profile not found.');
 
-        return ParentChildLink::where('parent_id', $parent->id)->where('status', 'approved')->whereNull('revoked_at')
+        return ParentChildLink::where('parent_id', $parent->id)->active()
             ->pluck('student_id')
             ->filter(fn ($id) => Student::withoutGlobalScope('institution')->with('university')->find($id)?->university?->allowsParentAccess())
             ->map(fn ($id) => (int) $id)->values()->all();

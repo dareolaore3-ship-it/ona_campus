@@ -160,7 +160,10 @@ class AttendanceService
                 ['type' => 'warning', 'url' => route('student.attendance'), 'dedupe_key' => $key])) {
                 $alerts++;
             }
-            $guardianUserIds = ParentChildLink::where('student_id', $student->id)->where('status', 'approved')->whereNull('revoked_at')
+            if (! $course->university?->setting('notify_parents_attendance')) {
+                continue; // the institution chose not to alert parents about attendance
+            }
+            $guardianUserIds = ParentChildLink::where('student_id', $student->id)->active()
                 ->join('parents', 'parents.id', '=', 'parent_child_links.parent_id')->pluck('parents.user_id');
             foreach ($guardianUserIds as $uid) {
                 $this->notifier->send($uid, 'attendance', 'Attendance alert',

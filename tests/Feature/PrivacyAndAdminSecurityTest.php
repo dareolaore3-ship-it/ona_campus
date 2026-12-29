@@ -16,7 +16,7 @@ class PrivacyAndAdminSecurityTest extends TestCase
     public function test_user_can_download_their_data_without_secrets(): void
     {
         $a = $this->makeInstitution('AAA');
-        ParentChildLink::create(['parent_id' => $a['parent']->id, 'student_id' => $a['student']->id, 'status' => 'approved', 'approved_at' => now(), 'requested_at' => now()]);
+        ParentChildLink::create(['parent_id' => $a['parent']->id, 'student_id' => $a['student']->id, 'status' => 'approved', 'approved_at' => now(), 'verified_at' => now(), 'requested_at' => now()]);
         $user = $a['student']->user;
 
         $response = $this->actingAs($user)->get(route('profile.export'))->assertOk();

@@ -25,13 +25,18 @@ class InstitutionSettingsRequest extends FormRequest
             'student_id_prefix' => 'nullable|string|max:12|regex:/^[A-Za-z0-9-]+$/',
             'currency' => 'required|string|size:3',
             'bank_payment_instructions' => 'nullable|string|max:2000',
+            'library_loan_days' => 'sometimes|integer|min:1|max:120',
+            'library_fine_per_day' => 'sometimes|numeric|min:0|max:100000',
+            'library_max_loans' => 'sometimes|integer|min:1|max:50',
         ];
     }
 
     /** Validated values plus the on/off switches (an unticked box is "off"). */
     public function settings(): array
     {
-        return $this->validated() + [
+        $switches = $this->has('notify_parents_attendance') ? ['notify_parents_attendance' => $this->boolean('notify_parents_attendance')] : [];
+
+        return $this->validated() + $switches + [
             'results_require_approval' => $this->boolean('results_require_approval'),
             'registration_requires_approval' => $this->boolean('registration_requires_approval'),
             'late_counts_as_present' => $this->boolean('late_counts_as_present'),

@@ -54,7 +54,7 @@ class DemonstrationPaymentSeeder extends Seeder
         $secondStudent = $students->get('STU-2024-002');
         if ($secondStudent) {
             if (!ParentChildLink::where(['parent_id' => $parent->id, 'student_id' => $secondStudent->id])->exists()) {
-                ParentChildLink::create(['parent_id' => $parent->id, 'student_id' => $secondStudent->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'rejected_at' => null]);
+                ParentChildLink::create(['parent_id' => $parent->id, 'student_id' => $secondStudent->id, 'status' => 'approved', 'requested_at' => now(), 'approved_at' => now(), 'verified_at' => now(), 'rejected_at' => null]);
             }
         }
 
