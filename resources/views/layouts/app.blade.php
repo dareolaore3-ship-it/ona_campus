@@ -20,7 +20,7 @@
                 @include('layouts.partials.sidebar')
                 @include('layouts.partials.topbar')
             @endauth
-            <main id="main-content" tabindex="-1" class="page-content @auth lg:pl-[17rem] @endauth">
+            <main id="main-content" tabindex="-1" class="page-content @auth lg:pl-[16.5rem] @endauth">
                 <div class="page-inner">
                     @if(session('success'))
                         <div class="alert alert-success mb-6" role="status"><x-icon name="circle-check" class="h-5 w-5 shrink-0" /><span>{{ session('success') }}</span></div>

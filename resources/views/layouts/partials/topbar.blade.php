@@ -29,13 +29,13 @@
         <span class="role-badge hidden xl:inline-flex">{{ $user->role?->name ?? 'Member' }}</span>
         <a href="{{ route('notifications.index') }}" class="btn-icon btn-ghost relative" aria-label="Notifications{{ $unread ? ', ' . $unread . ' unread' : '' }}">
             <x-icon name="bell" />
-            @if($unread > 0)<span class="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-bold text-white" aria-hidden="true">{{ $unread > 9 ? '9+' : $unread }}</span>@endif
+            @if($unread > 0)<span class="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-bold text-white" aria-hidden="true">{{ $unread > 9 ? '9+' : $unread }}</span>@endif
         </a>
         <div class="relative" x-data="{ open: false }" @keydown.escape.window="open = false">
             <button type="button" @click="open = !open" :aria-expanded="open.toString()" aria-haspopup="menu" class="flex items-center gap-2 rounded-full p-0.5 hover:bg-ink/5" aria-label="Account menu">
-                <span class="flex h-8 w-8 items-center justify-center rounded-full bg-primary-700 text-xs font-semibold text-white">{{ $user->getInitials() }}</span>
+                <span class="flex h-8 w-8 items-center justify-center rounded-full bg-navy-900 text-xs font-semibold text-white">{{ $user->getInitials() }}</span>
             </button>
-            <div x-cloak x-show="open" @click.outside="open = false" x-transition.origin.top.right class="absolute right-0 mt-2 w-56 overflow-hidden rounded-md border border-line bg-white py-1 shadow-[0_18px_40px_-18px_rgba(20,32,28,.35)]" role="menu">
+            <div x-cloak x-show="open" @click.outside="open = false" x-transition.origin.top.right class="absolute right-0 mt-2 w-56 overflow-hidden rounded-md border border-line bg-white py-1 shadow-[0_18px_40px_-18px_rgba(11,22,48,.35)]" role="menu">
                 <div class="border-b border-line px-4 py-3"><p class="truncate text-sm font-semibold">{{ $user->name }}</p><p class="truncate text-xs text-ink-muted">{{ $user->email }}</p></div>
                 <a href="{{ route($profileRoute) }}" class="flex items-center gap-2 px-4 py-2 text-sm hover:bg-paper" role="menuitem"><x-icon name="user-round" class="h-4 w-4" /> Profile</a>
                 <a href="{{ route('notifications.preferences') }}" class="flex items-center gap-2 px-4 py-2 text-sm hover:bg-paper" role="menuitem"><x-icon name="sliders-horizontal" class="h-4 w-4" /> Notification preferences</a>

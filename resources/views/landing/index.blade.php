@@ -21,7 +21,7 @@
         {{-- Product composition: real interface patterns, filled with clearly labelled sample data. --}}
         <figure class="relative mx-auto w-full max-w-[34rem] sm:pb-28" aria-labelledby="hero-fig">
             <figcaption id="hero-fig" class="sr-only">Illustration of three Ona Campus screens with sample data: a lecturer's gradebook, a class register and a verified fee receipt.</figcaption>
-            <div class="reveal relative rounded-xl border border-line bg-white p-5 shadow-[0_30px_60px_-30px_rgba(20,32,28,.35)]">
+            <div class="reveal relative rounded-xl border border-line bg-white p-5 shadow-[0_30px_60px_-30px_rgba(11,22,48,.35)]">
                 <div class="flex items-center justify-between">
                     <div><p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent-600">Gradebook · sample</p><p class="font-display text-lg font-semibold">CSC 201 Data Structures</p></div>
                     <span class="badge-info">Submitted</span>
@@ -36,7 +36,7 @@
                 </table>
                 
             </div>
-            <div class="reveal absolute bottom-0 -left-6 hidden w-60 rounded-xl border border-line bg-white p-4 shadow-[0_24px_50px_-28px_rgba(20,32,28,.4)] sm:block" style="transition-delay:120ms">
+            <div class="reveal absolute bottom-0 -left-6 hidden w-60 rounded-xl border border-line bg-white p-4 shadow-[0_24px_50px_-28px_rgba(11,22,48,.4)] sm:block" style="transition-delay:120ms">
                 <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted">Register · sample</p>
                 <div class="mt-3 grid grid-cols-6 gap-1.5" aria-hidden="true">
                     @foreach(['p','p','l','p','a','p','p','e','p','p','p','l'] as $s)
@@ -45,7 +45,7 @@
                 </div>
                 <p class="mt-3 text-xs text-ink-soft">Mark a whole class in one go. Corrections keep a reason.</p>
             </div>
-            <div class="reveal absolute -right-6 bottom-6 hidden w-56 rounded-xl bg-ink p-4 text-white shadow-[0_24px_50px_-28px_rgba(20,32,28,.6)] sm:block" style="transition-delay:220ms">
+            <div class="reveal absolute -right-6 bottom-6 hidden w-56 rounded-xl bg-ink p-4 text-white shadow-[0_24px_50px_-28px_rgba(11,22,48,.6)] sm:block" style="transition-delay:220ms">
                 <div class="flex items-center gap-2 text-xs text-white/70"><x-icon name="badge-check" class="h-4 w-4 text-accent-300" /> Payment verified</div>
                 <p class="mt-2 font-display text-2xl font-semibold">Receipt issued</p>
                 <p class="mt-1 text-xs text-white/60">Balances move only after the bursary confirms the bank reference.</p>
