@@ -1,5 +1,7 @@
 # Intelligent Parent Community and University Management System
 
+> **Superseded.** This matrix describes an earlier state of the code. The current, module-by-module status is in [`FEATURE_INVENTORY.md`](FEATURE_INVENTORY.md).
+
 ## Scope
 
 This matrix records the current implementation status after the runtime role audit and deep functional audit. “Tested” means covered by the existing feature tests, runtime role audit, or functional workflow audit; it does not imply exhaustive production-scale testing.
