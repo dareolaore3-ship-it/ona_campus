@@ -69,7 +69,8 @@ class QuickEntryResultsUpgradeTest extends TestCase
         $this->assertSame('draft', $draft->status);
         $after = (array) DB::table('results')->where('id', $gradebook->id)->first();
         $this->assertNull($after['quick_entry_migrated_at']);
-        unset($after['quick_entry_migrated_at']);
+        $this->assertEquals(0, $after['quick_entry_total_derived']);
+        unset($after['quick_entry_migrated_at'], $after['quick_entry_total_derived']);
         $this->assertEquals((array) $gradebookBefore, $after);
         $this->assertSame($cgpaBefore, app(GpaCalculator::class)->cgpa($a['student']->fresh()));
         $this->actingAs($a['student']->user)->get(route('student.transcript'))->assertOk()->assertSee('75.00');
@@ -82,11 +83,16 @@ class QuickEntryResultsUpgradeTest extends TestCase
 
     public function test_rollback_clears_only_values_the_upgrade_wrote(): void
     {
-        [, $quick, , $gradebook] = $this->seedOldResults();
+        [, $quick, $draft, $gradebook] = $this->seedOldResults();
         $this->migration->up();
+        $this->assertNotNull($draft->fresh()->total_score);
         $this->migration->down();
 
         $this->assertFalse(Schema::hasColumn('results', 'quick_entry_migrated_at'));
+        $this->assertFalse(Schema::hasColumn('results', 'quick_entry_total_derived'));
+        // A total the upgrade derived (the row had none) is put back to empty.
+        $this->assertNull($draft->fresh()->total_score);
+        $this->assertNull($draft->fresh()->exam_score);
         $this->assertNull($quick->fresh()->ca_score);
         $this->assertSame('75.00', (string) $quick->fresh()->total_score);
         $this->assertSame('20.00', (string) $gradebook->fresh()->ca_score);

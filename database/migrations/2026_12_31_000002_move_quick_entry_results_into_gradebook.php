@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
  * CA and exam in the proportions of the institution's grading scale (CA + exam = the
  * same total), and grade, grade points, status and publication are left untouched.
  * The original component scores are kept. Re-running skips rows already moved; rollback
- * clears only the CA/exam values this migration wrote.
+ * clears only the CA/exam values this migration wrote (and a total it derived).
  */
 return new class extends Migration
 {
@@ -23,6 +23,13 @@ return new class extends Migration
         if (! Schema::hasColumn('results', 'quick_entry_migrated_at')) {
             Schema::table('results', function (Blueprint $table) {
                 $table->timestamp('quick_entry_migrated_at')->nullable();
+            });
+        }
+        if (! Schema::hasColumn('results', 'quick_entry_total_derived')) {
+            Schema::table('results', function (Blueprint $table) {
+                // true when the row had no recorded total and this migration derived one
+                // from the component scores, so rollback can put the total back to empty.
+                $table->boolean('quick_entry_total_derived')->default(false);
             });
         }
 
@@ -48,6 +55,7 @@ return new class extends Migration
                         'ca_score' => $ca,
                         'exam_score' => $exam,
                         'total_score' => $row->total_score ?? $total,
+                        'quick_entry_total_derived' => $row->total_score === null,
                         'quick_entry_migrated_at' => now(),
                     ]);
                 }
@@ -58,6 +66,12 @@ return new class extends Migration
     {
         if (! Schema::hasColumn('results', 'quick_entry_migrated_at')) {
             return;
+        }
+        if (Schema::hasColumn('results', 'quick_entry_total_derived')) {
+            DB::table('results')->whereNotNull('quick_entry_migrated_at')->where('quick_entry_total_derived', true)->update(['total_score' => null]);
+            Schema::table('results', function (Blueprint $table) {
+                $table->dropColumn('quick_entry_total_derived');
+            });
         }
         DB::table('results')->whereNotNull('quick_entry_migrated_at')->update(['ca_score' => null, 'exam_score' => null]);
         Schema::table('results', function (Blueprint $table) {
