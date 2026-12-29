@@ -117,20 +117,40 @@ class ResultWorkflowTest extends TestCase
         $this->assertSame('pending', $correction->fresh()->status);
     }
 
-    public function test_quick_publish_becomes_submission_when_approval_is_required(): void
+    public function test_retired_quick_entry_routes_no_longer_write_or_publish_results(): void
     {
         $a = $this->setUpCourse();
-        $this->actingAs($a['lecturer']->user)->post(route('lecturer.results.store'), [
+        $lect = $a['lecturer']->user;
+        // Old links land on the gradebook (or the course list).
+        $this->actingAs($lect)->get(route('lecturer.results', ['course' => $a['course']->id]))->assertRedirect(route('lecturer.gradebook', $a['course']));
+        $this->get(route('lecturer.results'))->assertRedirect(route('lecturer.courses'));
+        // Another lecturer's course id does not leak a redirect to it.
+        $other = $this->makeInstitution('BBB');
+        $this->get(route('lecturer.results', ['course' => $other['course']->id]))->assertRedirect(route('lecturer.courses'));
+
+        $this->post(route('lecturer.results.store'), [
             'student_id' => $a['student']->id, 'course_id' => $a['course']->id, 'semester' => '1', 'academic_year' => $this->year(),
             'assignment_score' => 70, 'midterm_score' => 70, 'final_score' => 70,
-        ])->assertRedirect();
+        ])->assertStatus(410)->assertSee('gradebook');
+        $this->assertSame(0, Result::count());
+
+        // A draft from the gradebook cannot be published through the retired endpoint either.
+        $this->post(route('lecturer.gradebook.save', [$a['course']] + $this->period()), ['scores' => [$a['student']->id => ['ca' => 20, 'exam' => 40]]])->assertSessionHas('success');
         $result = Result::firstOrFail();
-        $this->post(route('lecturer.results.publish'), ['result_ids' => [$result->id]])->assertSessionHas('success');
-        $this->assertSame('draft', $result->fresh()->status);
-        $this->assertSame('submitted', $result->fresh()->approval_stage);
-        // Submitted results are locked for the quick form too.
-        $this->post(route('lecturer.results.store'), [
-            'student_id' => $a['student']->id, 'course_id' => $a['course']->id, 'semester' => '1', 'academic_year' => $this->year(), 'final_score' => 99,
-        ])->assertStatus(422);
+        $this->post(route('lecturer.results.publish'), ['result_ids' => [$result->id]])->assertStatus(410);
+        $this->assertSame(['draft', 'draft'], [$result->fresh()->status, $result->fresh()->approval_stage]);
+
+        // The gradebook path still runs entry -> approval -> publication.
+        $this->post(route('lecturer.gradebook.submit', [$a['course']] + $this->period()))->assertSessionHas('success');
+        $this->actingAs($a['admin'])->post(route('universityadmin.results.decide', [$a['course']] + $this->period()), ['action' => 'approve'])->assertSessionHas('success');
+        $this->post(route('universityadmin.results.decide', [$a['course']] + $this->period()), ['action' => 'publish'])->assertSessionHas('success');
+        $this->assertSame('published', $result->fresh()->status);
+        $this->assertSame('60.00', (string) $result->fresh()->total_score);
+    }
+
+    public function test_lecturer_menu_no_longer_offers_quick_results(): void
+    {
+        $a = $this->setUpCourse();
+        $this->actingAs($a['lecturer']->user)->get(route('lecturer.dashboard'))->assertOk()->assertDontSee(route('lecturer.results'), false);
     }
 }

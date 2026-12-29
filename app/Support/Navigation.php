@@ -91,7 +91,6 @@ class Navigation
                 ['Teaching', [
                     [$school ? 'My classes' : 'My courses', 'lecturer.courses', 'book-open', 'lecturer.courses*'],
                     ['Attendance registers', 'lecturer.registers', 'clipboard-check', 'lecturer.registers*'],
-                    ['Results', 'lecturer.results', 'notebook-pen', 'lecturer.results*'],
                     ['Timetable', 'lecturer.timetable', 'calendar-range'],
                     ['Calendar', 'calendar', 'calendar-days'],
                 ]],

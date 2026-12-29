@@ -74,6 +74,9 @@ class DemonstrationResultsSeeder extends Seeder
 
         $createResult = function (Student $student, Course $course, string $semester, string $academicYear, array $scores, string $reference, string $status = 'published') use ($enroll): void {
             $enroll($student, $course, $semester, $academicYear);
+            // Gradebook fields only (CA 40 / exam 60), from the same synthetic score profile.
+            $average = round(array_sum($scores) / count($scores), 2);
+            $scores = ['ca_score' => round($average * 0.4, 2), 'exam_score' => round($average - round($average * 0.4, 2), 2), 'approval_stage' => $status === 'published' ? 'published' : 'draft'];
             $result = Result::where(['student_id' => $student->id, 'course_id' => $course->id, 'semester' => $semester, 'academic_year' => $academicYear])->first();
             if (!$result) {
                 $result = Result::create(array_merge(['student_id' => $student->id, 'course_id' => $course->id, 'semester' => $semester, 'academic_year' => $academicYear], $scores, [

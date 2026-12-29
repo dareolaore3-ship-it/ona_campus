@@ -88,11 +88,22 @@ class Result extends Model
             ->where('academic_year', now()->year . '-' . (now()->year + 1));
     }
 
+    /**
+     * Total from the gradebook split (CA + exam). The averaged four-component total is
+     * only a fallback for historical rows from the retired quick-entry page that were
+     * never moved into gradebook fields.
+     */
     public function calculateTotal(): void
     {
+        if ($this->ca_score !== null || $this->exam_score !== null) {
+            $this->total_score = round((float) $this->ca_score + (float) $this->exam_score, 2);
+            $this->calculateGrade();
+
+            return;
+        }
+
         $total = 0;
         $count = 0;
-
         foreach (['assignment_score', 'midterm_score', 'final_score', 'practical_score'] as $component) {
             if ($this->{$component} !== null) {
                 $total += $this->{$component};

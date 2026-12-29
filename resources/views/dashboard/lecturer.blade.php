@@ -15,7 +15,7 @@
         <p class="mt-2 max-w-2xl text-white/70">{{ $lecturer?->employee_id ?? 'Lecturer' }} · {{ $lecturer?->department?->name ?? 'Department not assigned' }}</p>
         <div class="mt-6 flex flex-wrap gap-3">
             <a href="{{ route('lecturer.registers') }}" class="btn bg-white text-ink hover:bg-paper"><x-icon name="clipboard-check" class="h-4 w-4" /> Take attendance</a>
-            <a href="{{ route('lecturer.results') }}" class="btn border border-white/20 text-white hover:bg-white/10"><x-icon name="notebook-pen" class="h-4 w-4" /> Enter results</a>
+            <a href="{{ route('lecturer.courses') }}" class="btn border border-white/20 text-white hover:bg-white/10"><x-icon name="notebook-pen" class="h-4 w-4" /> Enter results</a>
             <a href="{{ route('lecturer.timetable') }}" class="btn border border-white/20 text-white hover:bg-white/10">Timetable</a>
         </div>
     </section>
@@ -23,7 +23,7 @@
     @if($resultQueue['returned'] > 0)
         <section class="notice-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="returned-h">
             <div><h2 id="returned-h" class="font-semibold">{{ $resultQueue['returned'] }} {{ \Illuminate\Support\Str::plural('result', $resultQueue['returned']) }} returned for changes</h2><p class="text-sm text-ink-muted">A reviewer sent these back. Open the gradebook for the course to see the reason and resubmit.</p></div>
-            <a href="{{ route('lecturer.results') }}" class="btn-primary shrink-0">Review results</a>
+            <a href="{{ route('lecturer.courses') }}" class="btn-primary shrink-0">Open gradebooks</a>
         </section>
     @endif
 

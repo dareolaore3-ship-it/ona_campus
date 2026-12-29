@@ -41,7 +41,7 @@ class RuntimeRoleAuditTest extends TestCase
             'university@edusync.com' => ['universityadmin.students', 'universityadmin.lecturers', 'universityadmin.departments', 'universityadmin.courses', 'universityadmin.attendance', 'universityadmin.payments', 'universityadmin.announcements', 'universityadmin.communications'],
             'parent@edusync.com' => ['parent.attendance-reports', 'parent.fee-tracking', 'parent.notifications', 'parent.teacher-communication', 'parent.community', 'parent.profile', 'parent.academic-progress'],
             'student@edusync.com' => ['student.courses', 'student.attendance', 'student.results', 'student.timetable', 'student.payments', 'student.profile', 'student.notifications', 'student.community', 'student.gpa-analytics'],
-            'lecturer@edusync.com' => ['lecturer.courses', 'lecturer.results', 'lecturer.attendance', 'lecturer.messages'],
+            'lecturer@edusync.com' => ['lecturer.courses', 'lecturer.attendance', 'lecturer.messages'],
         ];
 
         foreach ($dashboardRoutes as $email => $route) {

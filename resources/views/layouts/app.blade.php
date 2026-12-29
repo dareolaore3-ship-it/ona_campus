@@ -25,6 +25,9 @@
                     @if(session('success'))
                         <div class="alert alert-success mb-6" role="status"><x-icon name="circle-check" class="h-5 w-5 shrink-0" /><span>{{ session('success') }}</span></div>
                     @endif
+                    @if(session('info'))
+                        <div class="alert alert-info mb-6" role="status"><x-icon name="info" class="h-5 w-5 shrink-0" /><span>{{ session('info') }}</span></div>
+                    @endif
                     @if(session('error'))
                         <div class="alert alert-danger mb-6" role="alert"><x-icon name="circle-alert" class="h-5 w-5 shrink-0" /><span>{{ session('error') }}</span></div>
                     @endif
