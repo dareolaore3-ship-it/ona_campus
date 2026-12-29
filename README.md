@@ -56,8 +56,25 @@ Sessions, cache and queued jobs use the database, so no Redis is needed.
 
 ### Optional
 
-- **Email:** mail goes to `storage/logs/laravel.log` by default (`MAIL_MAILER=log`). Configure SMTP
-  or the Gmail integration in `.env` to send real email.
+- **Email:** mail goes to `storage/logs/laravel.log` by default (`MAIL_MAILER=log`), which sends
+  nothing. "Email me this report" (parent academic report, student statement of result) sends a
+  real email with the PDF attached only when a mail transport is configured; otherwise the page
+  says email is not set up, logs it, records the attempt in `report_deliveries`, and offers the
+  PDF download instead (never an error page). To send real email set, in `.env`:
+
+  ```dotenv
+  MAIL_MAILER=smtp
+  MAIL_HOST=smtp.your-provider.example   # required
+  MAIL_PORT=587
+  MAIL_SCHEME=null                       # or smtps for port 465
+  MAIL_USERNAME=your-smtp-username       # required for a remote host
+  MAIL_PASSWORD=your-smtp-password
+  MAIL_FROM_ADDRESS="no-reply@your-institution.example"
+  MAIL_FROM_NAME="${APP_NAME}"
+  ```
+
+  then run `php artisan config:clear`. For local testing, Mailpit (`MAIL_HOST=127.0.0.1`,
+  `MAIL_PORT=1025`, no username) also works. The Gmail integration is separate (see below).
 - **Queue:** notifications are sent inline; if you switch on queued jobs run `php artisan queue:work`.
 - **Icons:** after adding a new `<x-icon name="…">` to a view run `npm run icons:sync` (copies the
   Lucide SVG into `resources/svg/lucide`).

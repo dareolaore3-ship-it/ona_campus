@@ -174,14 +174,4 @@ class ParentAcademicReportTest extends TestCase
         $this->assertNotEmpty($pdf);
         $this->assertStringStartsWith('%PDF-', $pdf);
     }
-
-    public function test_send_report_runs_in_demo_mode_without_a_mail_transport(): void
-    {
-        [$parent, $student, $year] = $this->context();
-
-        $this->actingAs($parent->user)
-            ->post(route('parent.academic-report.send'), ['student_id' => $student->id, 'academic_year' => $year, 'semester' => '1'])
-            ->assertSessionHas('success', 'Demo Mode: report prepared for report.parent@example.test; no email was sent.');
-        $this->assertDatabaseHas('activity_logs', ['action' => 'simulated_parent_academic_report_email', 'entity_id' => $student->id]);
-    }
 }

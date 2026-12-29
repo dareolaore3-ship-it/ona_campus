@@ -4,7 +4,11 @@
 @section('content')
 <x-page-header eyebrow="Academic record" title="Statement of result" subtitle="Your published results by term, with GPA and cumulative GPA calculated from your institution's grading policy.">
     <a href="{{ route('student.transcript.pdf') }}" class="btn-primary"><x-icon name="download" class="h-4 w-4" /> Download PDF</a>
+    <form method="POST" action="{{ route('student.transcript.email') }}">@csrf<button type="submit" class="btn-secondary"><x-icon name="mail" class="h-4 w-4" /> Email me this report</button></form>
 </x-page-header>
+@if(session('report_download_url'))
+    <div class="alert-info mb-6" role="status"><x-icon name="download" class="h-5 w-5 shrink-0" /><span>Your statement is ready to download as a PDF. <a href="{{ session('report_download_url') }}" class="link font-medium">Download the PDF</a></span></div>
+@endif
 <div class="mb-8 grid gap-4 sm:grid-cols-3 motion-stagger">
     <x-stat label="CGPA" :value="$cgpa !== null ? number_format($cgpa, 2) : '—'" icon="award" :hint="$scale ? 'on a ' . number_format($scale->max_point, 1) . ' scale' : null" />
     <x-stat label="Standing" :value="$classification" icon="trending-up" />

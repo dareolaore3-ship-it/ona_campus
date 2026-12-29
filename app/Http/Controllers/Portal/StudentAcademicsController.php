@@ -53,6 +53,26 @@ class StudentAcademicsController extends Controller
         return Pdf::loadView('student.transcript-pdf', $data)->download('statement-of-result-' . preg_replace('/[^A-Za-z0-9-]/', '-', $data['student']->student_id) . '.pdf');
     }
 
+    /** "Email me this report": the statement of result PDF to the student's own account email. */
+    public function emailTranscript(GpaCalculator $gpa, GradingService $grading, \App\Services\Mail\ReportMailer $mailer)
+    {
+        $user = auth()->user();
+        $recipient = trim((string) $user->email);
+        if (! filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+            return back()->with('error', 'Your account does not have a valid email address.');
+        }
+        $data = $this->transcriptData($gpa, $grading) + ['generatedAt' => now()];
+        $pdf = Pdf::loadView('student.transcript-pdf', $data)->output();
+        $delivery = $mailer->send($user, $recipient, new \App\Mail\StudentStatementMail($data, $pdf), 'student_statement', ['student_id' => $data['student']->id]);
+        [$level, $message] = $mailer->message($delivery);
+        $back = back()->with($level, $message);
+        if ($delivery->status !== \App\Models\ReportDelivery::SENT) {
+            $back->with('report_download_url', route('student.transcript.pdf'));
+        }
+
+        return $back;
+    }
+
     public function attendanceSummary(AttendanceService $attendance)
     {
         $student = $this->student();

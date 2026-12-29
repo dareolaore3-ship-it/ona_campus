@@ -61,9 +61,36 @@ class ParentController extends Controller
         $report = app(\App\Services\ParentAcademicReportService::class)
             ->buildReport($parent, $student, $validated['academic_year'], $validated['semester']);
 
-        $this->logActivity('simulated_parent_academic_report_email', "Demo Mode: simulated academic report email for {$student->student_id} to {$recipient}.", 'student', $student->id, [], ['academic_year' => $validated['academic_year'], 'semester' => $validated['semester']]);
+        $mailer = app(\App\Services\Mail\ReportMailer::class);
+        $delivery = $mailer->send(auth()->user(), $recipient,
+            new \App\Mail\ParentAcademicReportMail($parent, $student, $validated['academic_year'], $validated['semester'], $report),
+            'parent_academic_report', ['student_id' => $student->id, 'academic_year' => $validated['academic_year'], 'semester' => $validated['semester']]);
+        $this->logActivity('parent_academic_report_email.' . $delivery->status, "Academic report email for {$student->student_id} to {$recipient}: {$delivery->status}.", 'student', $student->id, [], ['academic_year' => $validated['academic_year'], 'semester' => $validated['semester'], 'delivery_id' => $delivery->id]);
 
-        return back()->with('success', "Demo Mode: report prepared for {$recipient}; no email was sent.");
+        [$level, $message] = $mailer->message($delivery);
+        $back = back()->with($level, $message);
+        if ($delivery->status !== \App\Models\ReportDelivery::SENT) {
+            $back->with('report_download_url', route('parent.academic-report.pdf', $validated));
+        }
+
+        return $back;
+    }
+
+    public function downloadAcademicReport(Request $request)
+    {
+        $validated = $request->validate([
+            'student_id' => 'required|integer',
+            'academic_year' => 'required|string|max:20',
+            'semester' => 'required|in:1,2,3',
+        ]);
+        $parent = $this->getParent();
+        abort_unless($parent, 404, 'Parent profile not found.');
+        $student = $this->getApprovedChild($parent, (int) $validated['student_id']);
+        $report = app(\App\Services\ParentAcademicReportService::class)->buildReport($parent, $student, $validated['academic_year'], $validated['semester']);
+        $mail = new \App\Mail\ParentAcademicReportMail($parent, $student, $validated['academic_year'], $validated['semester'], $report);
+        $pdf = app(\App\Services\ParentAcademicReportPdfService::class)->generate($report);
+
+        return response()->streamDownload(fn () => print($pdf), $mail->pdfFilename(), ['Content-Type' => 'application/pdf']);
     }
 
     public function index()

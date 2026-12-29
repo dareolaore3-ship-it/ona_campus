@@ -20,8 +20,13 @@
             $statusTone = match($report['payment']['status']) { 'Cleared' => 'success', 'Outstanding', 'Pending' => 'warning', default => 'secondary' };
             $currency = $report['institution']['currency'] ?? 'NGN';
         @endphp
-        <div class="alert-info print:hidden" role="note"><x-icon name="info" class="h-5 w-5 shrink-0" /><span>Emailing the report is a demonstration: the button below records the request in the audit log but does not send an email.</span></div>
-        <form method="POST" action="{{ route('parent.academic-report.send') }}" class="print:hidden">@csrf<input type="hidden" name="student_id" value="{{ request('student_id') }}"><input type="hidden" name="academic_year" value="{{ request('academic_year') }}"><input type="hidden" name="semester" value="{{ request('semester') }}"><button class="btn-secondary" type="submit"><x-icon name="mail" class="h-4 w-4" /> Email me this report (demo)</button></form>
+        @if(session('report_download_url'))
+            <div class="alert-info print:hidden" role="status"><x-icon name="download" class="h-5 w-5 shrink-0" /><span>The report is ready to download as a PDF. <a href="{{ session('report_download_url') }}" class="link font-medium">Download the PDF</a></span></div>
+        @endif
+        <div class="flex flex-wrap gap-2 print:hidden">
+            <form method="POST" action="{{ route('parent.academic-report.send') }}">@csrf<input type="hidden" name="student_id" value="{{ request('student_id') }}"><input type="hidden" name="academic_year" value="{{ request('academic_year') }}"><input type="hidden" name="semester" value="{{ request('semester') }}"><button class="btn-secondary" type="submit"><x-icon name="mail" class="h-4 w-4" /> Email me this report</button></form>
+            <a href="{{ route('parent.academic-report.pdf', request()->only(['student_id', 'academic_year', 'semester'])) }}" class="btn-ghost"><x-icon name="download" class="h-4 w-4" /> Download PDF</a>
+        </div>
 
         <article class="card overflow-hidden print:border-0">
             <header class="border-b-4 border-navy-900 px-6 py-6 sm:px-8">

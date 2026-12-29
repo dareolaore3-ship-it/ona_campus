@@ -324,7 +324,8 @@ Route::middleware(['auth', 'role:parent'])
         // Academic Progress
         Route::get('/academic-progress', [ParentController::class, 'academicProgress'])->name('academic-progress');
         Route::get('/academic-report', [ParentController::class, 'academicReport'])->name('academic-report');
-        Route::post('/academic-report/send', [ParentController::class, 'sendAcademicReport'])->name('academic-report.send');
+        Route::post('/academic-report/send', [ParentController::class, 'sendAcademicReport'])->middleware('throttle:10,1')->name('academic-report.send');
+        Route::get('/academic-report/pdf', [ParentController::class, 'downloadAcademicReport'])->middleware('throttle:20,1')->name('academic-report.pdf');
     });
 
 foreach (['hod', 'faculty-officer', 'department-officer'] as $officerRole) {
@@ -580,6 +581,7 @@ Route::middleware(['auth', 'role:lecturer'])->prefix('lecturer')->name('lecturer
 Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')->group(function () {
     Route::get('/transcript', [StudentAcademicsController::class, 'transcript'])->name('transcript');
     Route::get('/transcript.pdf', [StudentAcademicsController::class, 'transcriptPdf'])->middleware('throttle:10,1')->name('transcript.pdf');
+    Route::post('/transcript/email', [StudentAcademicsController::class, 'emailTranscript'])->middleware('throttle:10,1')->name('transcript.email');
     Route::get('/attendance-summary', [StudentAcademicsController::class, 'attendanceSummary'])->name('attendance.summary');
     Route::get('/fees', [StudentAcademicsController::class, 'fees'])->name('fees');
     Route::post('/fees/{invoice}/payments', [StudentAcademicsController::class, 'submitPayment'])->middleware('throttle:user-writes')->name('fees.pay');
