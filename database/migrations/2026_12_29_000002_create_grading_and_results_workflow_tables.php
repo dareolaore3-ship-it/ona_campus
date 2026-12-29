@@ -91,6 +91,10 @@ return new class extends Migration
         Schema::dropIfExists('course_prerequisites');
         Schema::dropIfExists('result_corrections');
         Schema::table('results', function (Blueprint $t) {
+            // MySQL may be using the composite index for the course_id foreign key.
+            $t->index('course_id', 'results_course_id_plain_index');
+        });
+        Schema::table('results', function (Blueprint $t) {
             $t->dropIndex(['course_id', 'semester', 'academic_year', 'approval_stage']);
             $t->dropConstrainedForeignId('grading_scale_id');
             $t->dropConstrainedForeignId('approved_by');

@@ -76,8 +76,13 @@ return new class extends Migration
     {
         Schema::dropIfExists('notification_preferences');
         Schema::table('activity_logs', function (Blueprint $t) {
+            $t->dropForeign(['university_id']);
             $t->dropIndex(['university_id', 'created_at']);
-            $t->dropConstrainedForeignId('university_id');
+            $t->dropColumn('university_id');
+        });
+        Schema::table('notifications', function (Blueprint $t) {
+            // MySQL may be using the unique index for the user_id foreign key.
+            $t->index('user_id', 'notifications_user_id_plain_index');
         });
         Schema::table('notifications', function (Blueprint $t) {
             $t->dropUnique(['user_id', 'dedupe_key']);
