@@ -9,8 +9,12 @@ use Illuminate\Database\Seeder;
 
 class DemonstrationEnrollmentSeeder extends Seeder
 {
+    use \Database\Seeders\Concerns\RefusesProduction;
+
     public function run(): void
     {
+        $this->refuseInProduction();
+
         $primary = Student::where('student_id', 'STU-2024-001')->firstOrFail();
         $academicYear = now()->year . '-' . (now()->year + 1);
         $courses = Course::where('university_id', $primary->university_id)

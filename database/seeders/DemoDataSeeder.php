@@ -9,6 +9,8 @@ use RuntimeException;
 
 final class DemoDataSeeder extends Seeder
 {
+    use \Database\Seeders\Concerns\RefusesProduction;
+
     public function seed(string $password): array
     {
         if ($password === '') throw new RuntimeException('A demo password is required.');

@@ -16,8 +16,12 @@ use RuntimeException;
  */
 final class TargetedDemoSeeder extends Seeder
 {
+    use \Database\Seeders\Concerns\RefusesProduction;
+
     public function run(): void
     {
+        $this->refuseInProduction();
+
         $password = (string) env('DEMO_SEED_PASSWORD');
         if (strlen($password) < 12) {
             throw new RuntimeException('DEMO_SEED_PASSWORD must be set and contain at least 12 characters.');

@@ -11,8 +11,12 @@ use Illuminate\Database\Seeder;
 
 class DemonstrationResultsSeeder extends Seeder
 {
+    use \Database\Seeders\Concerns\RefusesProduction;
+
     public function run(): void
     {
+        $this->refuseInProduction();
+
         $primary = Student::where('student_id', 'STU-2024-001')->firstOrFail();
         $students = Student::where('university_id', $primary->university_id)
             ->whereKeyNot($primary->id)

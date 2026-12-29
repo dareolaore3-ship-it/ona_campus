@@ -13,8 +13,12 @@ use Illuminate\Database\Seeder;
 
 class DemonstrationPaymentSeeder extends Seeder
 {
+    use \Database\Seeders\Concerns\RefusesProduction;
+
     public function run(): void
     {
+        $this->refuseInProduction();
+
         $students = Student::whereIn('student_id', ['STU-2024-001', 'STU-2024-002', 'STU-2024-003'])
             ->orderBy('student_id')
             ->get()

@@ -15,8 +15,12 @@ use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
 {
+    use \Database\Seeders\Concerns\RefusesProduction;
+
     public function run(): void
     {
+        $this->refuseInProduction();
+
         // Get roles
         $superAdminRole = Role::where('slug', 'super-admin')->first();
         $universityAdminRole = Role::where('slug', 'university-admin')->first();
