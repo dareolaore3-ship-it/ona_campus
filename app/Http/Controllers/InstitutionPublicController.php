@@ -42,7 +42,10 @@ class InstitutionPublicController extends Controller
         $admissionsOpen = (bool) $institution->setting('admissions_open') && $programmes->where('admissions_open', true)->isNotEmpty();
         $alumniCount = \App\Models\AlumniProfile::withoutGlobalScope('institution')->where('university_id', $institution->id)->listed()->count();
 
-        return view('institutions.show', compact('institution', 'events', 'departments', 'programmes', 'faculties', 'news', 'calendar', 'admissionsOpen', 'alumniCount'));
+        return view('institutions.show', array_merge(
+            compact('institution', 'events', 'departments', 'faculties', 'calendar', 'alumniCount'),
+            InstitutionSiteController::homeData($institution)
+        ));
     }
 
     public function enquire(Request $request, string $slug)

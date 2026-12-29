@@ -19,7 +19,7 @@ function walk(dir, out = []) {
 
 const names = new Set(extra);
 const files = [...walk(join(root, 'resources/views')), ...walk(join(root, 'app'))].filter((f) => /\.(php)$/.test(f));
-const patterns = [/<x-icon\s+name="([a-z0-9-]+)"/g, /icon(?:Name)?['"]?\s*(?:=>|:)\s*['"]([a-z0-9-]+)['"]/g, /\['[^'\]]*',\s*'[a-z0-9.*-]+',\s*'([a-z0-9-]+)'/g, /data-icon="([a-z0-9-]+)"/g];
+const patterns = [/<x-icon\s+name="([a-z0-9-]+)"/g, /icon(?:Name)?['"]?\s*(?:=>|:)\s*['"]([a-z0-9-]+)['"]/g, /\['[^'\]]*',\s*'[a-z0-9.*-]+',\s*'([a-z0-9-]+)'/g, /data-icon="([a-z0-9-]+)"/g, /\sicon="([a-z0-9-]+)"/g];
 for (const f of files) {
     const text = readFileSync(f, 'utf8');
     for (const re of patterns) for (const m of text.matchAll(re)) names.add(m[1]);

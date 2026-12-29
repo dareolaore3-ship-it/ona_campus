@@ -200,6 +200,25 @@
     .prose-legal ul { @apply list-disc pl-5; }
     .prose-body p { @apply mt-4 text-[1rem] leading-7 text-ink-soft; }
 
+    /* ---------- Institution website ---------- */
+    .site-foot-h { @apply text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted; }
+    .site-foot-list { @apply mt-3 space-y-2 text-sm; }
+    .site-foot-list a { @apply text-ink-soft hover:text-primary-700; }
+    .site-hero { @apply relative isolate overflow-hidden bg-navy-950 text-white; }
+    .site-hero-img { @apply absolute inset-0 -z-20 h-full w-full object-cover; }
+    .site-hero-shade { @apply absolute inset-0 -z-10; background: linear-gradient(90deg, rgba(7,14,32,.92) 0%, rgba(7,14,32,.78) 45%, rgba(7,14,32,.35) 100%); }
+    .site-page-head { @apply border-b border-line bg-white; }
+    .site-page-title { @apply mt-5 text-balance font-display text-[2.25rem] font-semibold leading-[1.05] text-ink sm:text-5xl; letter-spacing: -0.035em; }
+    .site-card { @apply flex flex-col border-t border-line pt-5; }
+    .site-card-title { @apply mt-2 font-display text-xl font-semibold leading-snug text-ink; }
+    .site-meta { @apply text-xs font-medium uppercase tracking-[0.14em] text-ink-muted; }
+    .site-figure { @apply relative overflow-hidden rounded-[var(--ona-radius-lg)] bg-navy-900; }
+    .site-figure img { @apply h-full w-full object-cover; }
+    .site-figure figcaption { @apply absolute bottom-2 right-2 max-w-[90%] truncate rounded bg-navy-950/75 px-1.5 py-0.5 text-[10px] text-white/85; }
+    .site-date { @apply flex w-14 shrink-0 flex-col items-center rounded-md border border-line bg-white py-2; }
+    .site-date-m { @apply text-[11px] font-semibold uppercase text-primary-700; }
+    .site-date-d { @apply font-display text-2xl font-semibold leading-none text-ink; }
+
     .auth-visual { @apply bg-navy-950; }
     .auth-grid, .auth-architecture, .auth-visual > .absolute { display: none; }
 }

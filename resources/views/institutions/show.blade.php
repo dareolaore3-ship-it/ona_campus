@@ -5,109 +5,158 @@
 
 @section('content')
 @php($school = $institution->isSchool())
-<section class="relative overflow-hidden border-b border-line">
-    <div class="mk-pattern pointer-events-none absolute inset-0 opacity-70" aria-hidden="true"></div>
-    <div class="mk-container relative grid gap-12 py-16 sm:py-24 lg:grid-cols-[1.2fr_.8fr] lg:items-end">
-        <div class="motion-stagger">
-            <p class="mk-eyebrow">{{ $institution->typeLabel() }}@if($institution->city) · {{ $institution->city }}@endif @if($institution->state), {{ $institution->state }}@endif</p>
-            <h1 class="mk-h1 mt-6">{{ $institution->name }}</h1>
-            @if($institution->tagline)<p class="mk-lead">{{ $institution->tagline }}</p>@endif
+@php($hero = $photos->first())
+{{-- Hero: the institution's own photo when it has one, otherwise a credited illustrative photo. --}}
+<section class="site-hero" aria-labelledby="inst-title">
+    <img src="{{ $hero['src'] }}" alt="" class="site-hero-img" fetchpriority="high">
+    <div class="site-hero-shade" aria-hidden="true"></div>
+    <div class="mk-container grid gap-10 py-20 sm:py-28 lg:grid-cols-[1.25fr_.75fr] lg:items-end">
+        <div class="motion-stagger max-w-3xl">
+            <p class="mk-eyebrow-light">{{ collect([$institution->typeLabel(), collect([$institution->city, $institution->state])->filter()->join(', ')])->filter()->join(' · ') }}</p>
+            <h1 id="inst-title" class="mt-6 text-balance font-display text-[2.6rem] font-semibold leading-[1.02] sm:text-6xl lg:text-[4.25rem]" style="letter-spacing:-.04em">{{ $institution->name }}</h1>
+            @if($institution->tagline)<p class="mt-6 max-w-2xl text-lg leading-8 text-slate-200">{{ $institution->tagline }}</p>@endif
             <div class="mt-9 flex flex-wrap gap-3">
                 @if($admissionsOpen)
-                    <a href="{{ route('institutions.apply', $institution->slug) }}" class="btn-primary btn-lg">Apply for admission <x-icon name="arrow-right" class="h-4 w-4" /></a>
+                    <a href="{{ route('institutions.apply', $institution->slug) }}" class="btn-accent btn-lg w-full sm:w-auto">Apply for admission <x-icon name="arrow-right" class="h-4 w-4" /></a>
                 @endif
-                <a href="{{ route('institutions.programmes', $institution->slug) }}" class="{{ $admissionsOpen ? 'btn-secondary' : 'btn-primary' }} btn-lg">Explore {{ $school ? 'classes & subjects' : 'programmes' }}</a>
-                <a href="{{ route('login') }}" class="btn-ghost btn-lg">Student, staff and parent sign in</a>
+                <a href="{{ route('institutions.academics', $institution->slug) }}" class="{{ $admissionsOpen ? 'btn-outline-light' : 'btn-light' }} btn-lg w-full sm:w-auto">Explore {{ $school ? 'classes & subjects' : 'programmes' }}</a>
+                <a href="{{ route('login') }}" class="btn-outline-light btn-lg w-full sm:w-auto">Portal sign in</a>
             </div>
         </div>
-        <aside class="reveal rounded-xl border border-line bg-white/90 p-6 backdrop-blur" aria-label="Admissions status">
-            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted">Admissions</p>
+        <aside class="reveal rounded-[var(--ona-radius-lg)] border border-white/15 bg-navy-950/70 p-6 backdrop-blur" aria-label="Admissions status">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent-200">Admissions</p>
             @if($admissionsOpen)
                 <p class="mt-2 font-display text-2xl font-semibold">Applications are open</p>
-                <p class="mt-2 text-sm text-ink-muted">{{ $programmes->where('admissions_open', true)->count() }} {{ \Illuminate\Support\Str::plural('programme', $programmes->where('admissions_open', true)->count()) }} accepting applications.</p>
-                <a href="{{ route('institutions.apply', $institution->slug) }}" class="link mt-4 inline-flex text-sm">Start an application</a>
+                <p class="mt-2 text-sm text-slate-300">{{ $programmes->where('admissions_open', true)->count() }} {{ \Illuminate\Support\Str::plural('programme', $programmes->where('admissions_open', true)->count()) }} accepting applications online.</p>
             @else
-                <p class="mt-2 font-display text-2xl font-semibold">Not accepting online applications right now</p>
-                <p class="mt-2 text-sm text-ink-muted">Send an enquiry below and the institution will reply.</p>
+                <p class="mt-2 font-display text-2xl font-semibold">Online applications are closed</p>
+                <p class="mt-2 text-sm text-slate-300">Send an enquiry and the admissions office will reply.</p>
             @endif
-            <div class="mk-rule my-5"></div>
-            <a href="{{ route('admissions.track') }}" class="flex items-center justify-between text-sm font-medium hover:text-primary-700">Already applied? Track your application <x-icon name="arrow-right" class="h-4 w-4" /></a>
+            <div class="my-5 h-px bg-white/15"></div>
+            <a href="{{ route('admissions.track') }}" class="flex items-center justify-between text-sm font-medium text-white hover:text-accent-200">Track an application <x-icon name="arrow-right" class="h-4 w-4" /></a>
         </aside>
     </div>
+    @unless($hero['own'])<p class="mk-container pb-3 text-right text-[10px] text-white/60">{{ $hero['credit'] }}</p>@endunless
 </section>
 
-@if($institution->description)
-<section class="mk-section">
-    <div class="mk-container grid gap-10 lg:grid-cols-[.7fr_1.3fr]">
-        <div class="reveal"><p class="mk-eyebrow">About</p><h2 class="mk-h2 mt-4">Why {{ $institution->code ?: 'study here' }}</h2></div>
-        <p class="reveal whitespace-pre-line text-[1.0625rem] leading-8 text-ink-soft">{{ $institution->description }}</p>
+{{-- At a glance: only counts of records that exist. --}}
+@php($glance = collect([
+    [$faculties->count(), \Illuminate\Support\Str::plural($school ? 'section' : 'faculty', $faculties->count())],
+    [$departments->count(), \Illuminate\Support\Str::plural($school ? 'class group' : 'department', $departments->count())],
+    [$programmes->count(), \Illuminate\Support\Str::plural($school ? 'class' : 'programme', $programmes->count())],
+])->filter(fn ($g) => $g[0] > 0))
+@if($glance->isNotEmpty())
+<section aria-label="At a glance" class="border-b border-line bg-white">
+    <div class="mk-container flex flex-wrap gap-x-12 gap-y-4 py-7">
+        @foreach($glance as [$n, $label])<p class="flex items-baseline gap-2"><span class="font-display text-3xl font-semibold tabular-nums text-ink">{{ $n }}</span><span class="text-sm text-ink-muted">{{ $label }} listed on this site</span></p>@endforeach
     </div>
 </section>
 @endif
 
-@if($programmes->isNotEmpty() || $faculties->isNotEmpty())
+@if($institution->description)
+<section class="mk-section">
+    <div class="mk-container grid gap-12 lg:grid-cols-[1fr_1fr] lg:items-center">
+        <div class="reveal">
+            <p class="mk-eyebrow">About</p>
+            <h2 class="mk-h2 mt-4">{{ $institution->code ? 'About ' . $institution->code : 'About us' }}</h2>
+            <p class="mt-6 whitespace-pre-line text-[1.0625rem] leading-8 text-ink-soft">{{ $institution->description }}</p>
+            <a href="{{ route('institutions.academics', $institution->slug) }}" class="link mt-6 inline-flex text-sm">Faculties, departments and courses</a>
+        </div>
+        @include('institutions._figure', ['photo' => $photos->get(1) ?? $photos->first(), 'class' => 'aspect-[4/3] reveal'])
+    </div>
+</section>
+@endif
+
+@if($programmes->isNotEmpty())
 <section class="mk-section border-y border-line bg-white">
     <div class="mk-container">
-        <div class="flex flex-wrap items-end justify-between gap-6"><div><p class="mk-eyebrow">Study with us</p><h2 class="mk-h2 mt-4">{{ $school ? 'Classes and subjects' : 'Programmes' }}</h2></div><a href="{{ route('institutions.programmes', $institution->slug) }}" class="btn-secondary">All {{ $programmes->count() }} {{ $school ? 'options' : 'programmes' }} <x-icon name="arrow-right" class="h-4 w-4" /></a></div>
-        @if($faculties->isNotEmpty())
-            <div class="mt-8 flex flex-wrap gap-2">@foreach($faculties as $faculty)<span class="badge-secondary !px-3 !py-1">{{ $faculty->name }} · {{ $faculty->departments_count }} {{ \Illuminate\Support\Str::plural('department', $faculty->departments_count) }}</span>@endforeach</div>
-        @endif
-        <ul class="mt-10 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-3" role="list">
+        <div class="flex flex-wrap items-end justify-between gap-6"><div><p class="mk-eyebrow">Study with us</p><h2 class="mk-h2 mt-4">{{ $school ? 'Classes and subjects' : 'Programmes' }}</h2></div><a href="{{ route('institutions.programmes', $institution->slug) }}" class="btn-secondary">All {{ $programmes->count() }} <x-icon name="arrow-right" class="h-4 w-4" /></a></div>
+        <ul class="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3" role="list">
             @foreach($programmes->take(6) as $programme)
-                <li class="reveal bg-white p-6">
-                    <div class="flex items-start justify-between gap-3"><span class="mk-index">{{ $programme->code }}</span>@if($programme->admissions_open && $admissionsOpen)<span class="badge-accent">Admitting</span>@endif</div>
-                    <h3 class="mt-6 font-display text-xl font-semibold">{{ $programme->name }}</h3>
-                    <p class="mt-1 text-sm text-ink-muted">{{ collect([$programme->award, $programme->duration_years . ' ' . \Illuminate\Support\Str::plural('year', $programme->duration_years), $programme->department?->name])->filter()->join(' · ') }}</p>
-                    @if($programme->description)<p class="mt-3 text-sm leading-6 text-ink-soft">{{ \Illuminate\Support\Str::limit($programme->description, 140) }}</p>@endif
+                <li class="site-card reveal">
+                    <div class="flex items-center justify-between gap-3"><span class="mk-index">{{ $programme->code }}</span>@if($programme->admissions_open && $admissionsOpen)<span class="badge-accent">Admitting</span>@endif</div>
+                    <h3 class="site-card-title">{{ $programme->name }}</h3>
+                    <p class="mt-1 text-sm text-ink-muted">{{ collect([$programme->award, $programme->duration_years ? $programme->duration_years . ' ' . \Illuminate\Support\Str::plural('year', $programme->duration_years) : null, $programme->department?->name])->filter()->join(' · ') }}</p>
+                    @if($programme->description)<p class="mt-3 text-sm leading-6 text-ink-soft">{{ \Illuminate\Support\Str::limit($programme->description, 150) }}</p>@endif
                 </li>
             @endforeach
         </ul>
     </div>
 </section>
-@elseif($departments->isNotEmpty())
-<section class="mk-section border-y border-line bg-white">
-    <div class="mk-container"><p class="mk-eyebrow">Academics</p><h2 class="mk-h2 mt-4">{{ $school ? 'Sections' : 'Departments' }}</h2>
-        <ul class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="list">@foreach($departments as $department)<li class="card p-5"><span class="font-semibold">{{ $department->name }}</span>@if($department->code)<span class="text-ink-muted"> · {{ $department->code }}</span>@endif</li>@endforeach</ul></div>
+@endif
+
+@if($posts->isNotEmpty() || $news->isNotEmpty())
+<section class="mk-section">
+    <div class="mk-container">
+        <div class="flex flex-wrap items-end justify-between gap-6"><div><p class="mk-eyebrow">Newsroom</p><h2 class="mk-h2 mt-4">Latest news</h2></div><a href="{{ route('institutions.news', $institution->slug) }}" class="btn-secondary">All news <x-icon name="arrow-right" class="h-4 w-4" /></a></div>
+        <div class="mt-10 grid gap-10 lg:grid-cols-3">
+            @foreach($posts as $post)
+                <article class="reveal">
+                    @if($post->imageUrl())<a href="{{ route('institutions.post', [$institution->slug, $post->slug]) }}" class="mb-5 block">@include('institutions._figure', ['photo' => ['src' => $post->imageUrl(), 'alt' => '', 'credit' => $post->image_credit], 'class' => 'aspect-[16/10]'])</a>@endif
+                    <p class="site-meta"><time datetime="{{ $post->published_at->toDateString() }}">{{ $post->published_at->format('j F Y') }}</time></p>
+                    <h3 class="site-card-title"><a href="{{ route('institutions.post', [$institution->slug, $post->slug]) }}" class="hover:text-primary-700">{{ $post->title }}</a></h3>
+                    <p class="mt-2 text-sm leading-6 text-ink-soft">{{ $post->excerpt ?: \Illuminate\Support\Str::limit(strip_tags($post->body), 160) }}</p>
+                </article>
+            @endforeach
+            @if($news->isNotEmpty())
+                <div class="{{ $posts->isEmpty() ? 'lg:col-span-3' : '' }}">
+                    <p class="site-meta">Public announcements</p>
+                    <ul class="mt-3 divide-y divide-line border-y border-line" role="list">
+                        @foreach($news as $item)<li class="py-4"><p class="text-xs text-ink-muted">{{ ($item->publish_at ?? $item->created_at)->format('j M Y') }}</p><p class="mt-1 font-medium text-ink">{{ $item->title }}</p></li>@endforeach
+                    </ul>
+                </div>
+            @endif
+        </div>
+    </div>
 </section>
 @endif
 
-<section class="mk-section">
+<section class="mk-section border-t border-line bg-white">
     <div class="mk-container grid gap-12 lg:grid-cols-2">
         <div>
             <p class="mk-eyebrow">On campus</p>
-            <h2 class="mk-h2 mt-4">Upcoming public events</h2>
+            <h2 class="mk-h2 mt-4">Upcoming events</h2>
             <div class="mt-8 space-y-3">
                 @forelse($events as $event)
-                    <article class="reveal card flex gap-5 p-5">
-                        <div class="flex w-14 shrink-0 flex-col items-center rounded-md border border-line bg-paper py-2" aria-hidden="true"><span class="text-[11px] font-semibold uppercase text-accent-600">{{ $event->starts_at->format('M') }}</span><span class="font-display text-2xl font-semibold leading-none">{{ $event->starts_at->format('d') }}</span></div>
-                        <div><h3 class="font-semibold">{{ $event->title }}</h3><p class="mt-1 text-sm text-ink-muted"><time datetime="{{ $event->starts_at->toIso8601String() }}">{{ $event->starts_at->format('l j F Y, g:i a') }}</time>@if($event->venue) · {{ $event->venue }}@endif</p>@if($event->description)<p class="mt-2 text-sm leading-6 text-ink-soft">{{ \Illuminate\Support\Str::limit($event->description, 280) }}</p>@endif</div>
+                    <article class="reveal flex gap-5 border-b border-line pb-4">
+                        <div class="site-date" aria-hidden="true"><span class="site-date-m">{{ $event->starts_at->format('M') }}</span><span class="site-date-d">{{ $event->starts_at->format('d') }}</span></div>
+                        <div><h3 class="font-semibold text-ink">{{ $event->title }}</h3><p class="mt-1 text-sm text-ink-muted"><time datetime="{{ $event->starts_at->toIso8601String() }}">{{ $event->starts_at->format('l j F Y, g:i a') }}</time>@if($event->venue) · {{ $event->venue }}@endif</p></div>
                     </article>
                 @empty
                     <p class="text-sm text-ink-muted">No public events are scheduled right now.</p>
                 @endforelse
             </div>
+            <a href="{{ route('institutions.events', $institution->slug) }}" class="link mt-6 inline-flex text-sm">All events</a>
         </div>
-        <div class="space-y-12">
-            @if($news->isNotEmpty())
-            <div>
-                <p class="mk-eyebrow">News</p>
-                <h2 class="mk-h2 mt-4">Announcements</h2>
-                <ul class="mt-8 divide-y divide-line border-y border-line" role="list">
-                    @foreach($news as $item)<li class="reveal py-5"><p class="text-xs text-ink-muted">{{ ($item->publish_at ?? $item->created_at)->format('j F Y') }}</p><h3 class="mt-1 font-display text-lg font-semibold">{{ $item->title }}</h3><p class="mt-1 text-sm leading-6 text-ink-soft">{{ \Illuminate\Support\Str::limit(strip_tags($item->content), 220) }}</p></li>@endforeach
-                </ul>
-            </div>
-            @endif
+        <div>
+            <p class="mk-eyebrow">Calendar</p>
+            <h2 class="mk-h2 mt-4">Key dates</h2>
             @if($calendar->isNotEmpty())
-            <div>
-                <p class="mk-eyebrow">Calendar</p>
-                <h2 class="mk-h2 mt-4">Key dates</h2>
-                <ul class="mt-8 space-y-3" role="list">@foreach($calendar as $date)<li class="flex items-baseline justify-between gap-4 border-b border-line pb-3 text-sm"><span class="font-medium">{{ $date->title }}</span><time class="shrink-0 tabular-nums text-ink-muted" datetime="{{ $date->starts_on->toDateString() }}">{{ $date->starts_on->format('j M Y') }}</time></li>@endforeach</ul>
-            </div>
-            @endif
-            @if($alumniCount > 0)
-            <a href="{{ route('institutions.alumni', $institution->slug) }}" class="card card-hover flex items-center justify-between p-6"><span><span class="block text-[11px] font-semibold uppercase tracking-[0.18em] text-accent-600">Alumni</span><span class="mt-1 block font-display text-xl font-semibold">Meet graduates who chose to be listed</span></span><x-icon name="arrow-right" class="h-5 w-5" /></a>
+                <ul class="mt-8 space-y-3" role="list">@foreach($calendar as $date)<li class="flex items-baseline justify-between gap-4 border-b border-line pb-3 text-sm"><span class="font-medium text-ink">{{ $date->title }}</span><time class="shrink-0 tabular-nums text-ink-muted" datetime="{{ $date->starts_on->toDateString() }}">{{ $date->starts_on->format('j M Y') }}@if($date->ends_on) – {{ $date->ends_on->format('j M') }}@endif</time></li>@endforeach</ul>
+            @else
+                <p class="mt-8 text-sm text-ink-muted">Public dates will appear here once the academic calendar is published.</p>
             @endif
         </div>
+    </div>
+</section>
+
+{{-- Campus life: stories and photographs. --}}
+<section class="mk-section">
+    <div class="mk-container">
+        <div class="flex flex-wrap items-end justify-between gap-6"><div><p class="mk-eyebrow">Campus life</p><h2 class="mk-h2 mt-4">Life on campus</h2></div><a href="{{ route('institutions.gallery', $institution->slug) }}" class="btn-secondary">Gallery <x-icon name="arrow-right" class="h-4 w-4" /></a></div>
+        <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            @foreach($photos->take(4) as $i => $photo)
+                @include('institutions._figure', ['photo' => $photo, 'class' => ($i === 0 ? 'sm:col-span-2 sm:row-span-2 aspect-[4/3] sm:aspect-auto sm:min-h-[22rem]' : 'aspect-[4/3]') . ' reveal'])
+            @endforeach
+        </div>
+        @if($stories->isNotEmpty())
+            <ul class="mt-10 grid gap-x-10 gap-y-6 sm:grid-cols-3" role="list">
+                @foreach($stories as $story)<li class="site-card"><p class="site-meta">{{ $story->published_at->format('j M Y') }}</p><a href="{{ route('institutions.post', [$institution->slug, $story->slug]) }}" class="site-card-title hover:text-primary-700">{{ $story->title }}</a></li>@endforeach
+            </ul>
+        @endif
+        @if($alumniCount > 0)
+            <a href="{{ route('institutions.alumni', $institution->slug) }}" class="mt-12 flex items-center justify-between border-y border-line py-6 hover:text-primary-700"><span><span class="site-meta">Alumni</span><span class="mt-1 block font-display text-xl font-semibold">Meet graduates who chose to be listed</span></span><x-icon name="arrow-right" class="h-5 w-5" /></a>
+        @endif
     </div>
 </section>
 
@@ -116,22 +165,9 @@
         <div>
             <p class="mk-eyebrow">Get in touch</p>
             <h2 id="contact-heading" class="mk-h2 mt-4">Questions about admissions, fees or visits?</h2>
-            <dl class="mt-8 space-y-4 text-sm">
-                @if($institution->address)<div class="flex gap-3"><x-icon name="map-pin" class="h-5 w-5 shrink-0 text-primary-700" /><div><dt class="sr-only">Address</dt><dd>{{ collect([$institution->address, $institution->city, $institution->state])->filter()->join(', ') }}</dd></div></div>@endif
-                @if($institution->phone)<div class="flex gap-3"><x-icon name="phone" class="h-5 w-5 shrink-0 text-primary-700" /><div><dt class="sr-only">Phone</dt><dd><a href="tel:{{ preg_replace('/[^0-9+]/', '', $institution->phone) }}" class="link">{{ $institution->phone }}</a></dd></div></div>@endif
-                @if($institution->email)<div class="flex gap-3"><x-icon name="mail" class="h-5 w-5 shrink-0 text-primary-700" /><div><dt class="sr-only">Email</dt><dd><a href="mailto:{{ $institution->email }}" class="link">{{ $institution->email }}</a></dd></div></div>@endif
-                @if($institution->website)<div class="flex gap-3"><x-icon name="globe" class="h-5 w-5 shrink-0 text-primary-700" /><div><dt class="sr-only">Website</dt><dd><a href="{{ $institution->website }}" class="link" rel="noopener nofollow" target="_blank">Official website</a></dd></div></div>@endif
-            </dl>
+            <p class="mt-5 text-ink-muted">Your message goes to the institution's enquiries desk and is answered by email.</p>
         </div>
-        <form method="POST" action="{{ route('institutions.enquire', $institution->slug) }}" class="card grid gap-4 p-6 sm:grid-cols-2">
-            @csrf
-            <div><label class="form-label" for="enq-name">Name</label><input id="enq-name" name="name" value="{{ old('name') }}" class="form-input" required maxlength="120" autocomplete="name">@error('name')<p class="form-error">{{ $message }}</p>@enderror</div>
-            <div><label class="form-label" for="enq-email">Email</label><input id="enq-email" type="email" name="email" value="{{ old('email') }}" class="form-input" required autocomplete="email">@error('email')<p class="form-error">{{ $message }}</p>@enderror</div>
-            <div class="sm:col-span-2"><label class="form-label" for="enq-subject">Subject</label><input id="enq-subject" name="subject" value="{{ old('subject') }}" class="form-input" required maxlength="200">@error('subject')<p class="form-error">{{ $message }}</p>@enderror</div>
-            <div class="sm:col-span-2"><label class="form-label" for="enq-message">Message</label><textarea id="enq-message" name="message" rows="5" class="form-input" required maxlength="5000">{{ old('message') }}</textarea>@error('message')<p class="form-error">{{ $message }}</p>@enderror</div>
-            <div class="hidden" aria-hidden="true"><label for="enq-website">Leave empty</label><input id="enq-website" name="website" tabindex="-1" autocomplete="off"></div>
-            <div class="flex flex-wrap items-center justify-between gap-3 sm:col-span-2"><p class="text-xs text-ink-muted">Sent to {{ $institution->name }}. See the <a href="{{ route('privacy') }}" class="underline">privacy notice</a>.</p><button type="submit" class="btn-primary">Send enquiry <x-icon name="send" class="h-4 w-4" /></button></div>
-        </form>
+        @include('institutions._enquiry-form')
     </div>
 </section>
 @endsection

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Receipt {{ $payment->receipt_number }}</title>
-<style>body{font-family:DejaVu Sans,Arial,sans-serif;font-size:12px;color:#14201C;margin:28px}h1{font-size:18px;margin:0}.muted{color:#5B6862}table{width:100%;border-collapse:collapse;margin-top:14px}td{padding:6px;border-bottom:1px solid #E3DED3}.r{text-align:right}.big{font-size:16px;font-weight:bold}.bar{border-top:3px solid #0F5C4F;margin:10px 0}</style></head><body>
+<style>body{font-family:DejaVu Sans,Arial,sans-serif;font-size:12px;color:#0B1630;margin:28px}h1{font-size:18px;margin:0}.muted{color:#4A5872}table{width:100%;border-collapse:collapse;margin-top:14px}td{padding:6px;border-bottom:1px solid #DFE5EE}.r{text-align:right}.big{font-size:16px;font-weight:bold}.bar{border-top:3px solid #2149D8;margin:10px 0}</style></head><body>
 @php($cur = $institution->setting('currency'))
 <h1>{{ $institution->name }}</h1><p class="muted">Official payment receipt</p><div class="bar"></div>
 <table>

@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Statement of result</title>
 <style>
- body{font-family:DejaVu Sans,Arial,sans-serif;font-size:11px;color:#14201C;margin:24px}
- h1{font-size:18px;margin:0}.muted{color:#5B6862}.bar{border-top:3px solid #0F5C4F;margin:10px 0 14px}
- table{width:100%;border-collapse:collapse;margin-bottom:14px}th,td{padding:5px 6px;border-bottom:1px solid #E3DED3;text-align:left}th{font-size:9px;text-transform:uppercase;color:#5B6862}
+ body{font-family:DejaVu Sans,Arial,sans-serif;font-size:11px;color:#0B1630;margin:24px}
+ h1{font-size:18px;margin:0}.muted{color:#4A5872}.bar{border-top:3px solid #2149D8;margin:10px 0 14px}
+ table{width:100%;border-collapse:collapse;margin-bottom:14px}th,td{padding:5px 6px;border-bottom:1px solid #DFE5EE;text-align:left}th{font-size:9px;text-transform:uppercase;color:#4A5872}
  .r{text-align:right}.term{background:#F6F4EE;font-weight:bold;padding:6px}
 </style></head><body>
 <h1>{{ $student->university->name }}</h1>

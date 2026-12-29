@@ -78,6 +78,7 @@
     @endif
     @yield('content')
 </main>
+@yield('site_footer')
 
 <footer class="mt-auto bg-navy-950 text-white">
     <div class="mk-container grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">

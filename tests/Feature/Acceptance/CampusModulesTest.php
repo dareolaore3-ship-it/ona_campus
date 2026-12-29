@@ -182,9 +182,8 @@ class CampusModulesTest extends TestCase
 
     public function test_website_posts_publish_to_the_institution_site_only(): void
     {
-        $this->markTestIncomplete('Posts are not rendered on the public site yet (public website rebuild).');
-        $a = $this->makeInstitution('AAA', ['slug' => 'aaa-demo']);
-        $b = $this->makeInstitution('BBB', ['slug' => 'bbb-demo']);
+        $a = $this->makeInstitution('AAA', ['slug' => 'aaa-demo', 'public_profile_enabled' => true]);
+        $b = $this->makeInstitution('BBB', ['slug' => 'bbb-demo', 'public_profile_enabled' => true]);
         $this->actingAs($a['admin'])->post(route('content.posts.store'), ['type' => 'news', 'title' => 'Matriculation ceremony held', 'body' => 'New students were welcomed.', 'publish' => 1])->assertSessionHasNoErrors();
         $this->post(route('content.posts.store'), ['type' => 'news', 'title' => 'Draft only story', 'body' => 'Not yet.'])->assertSessionHasNoErrors();
         $post = Post::where('title', 'Matriculation ceremony held')->firstOrFail();

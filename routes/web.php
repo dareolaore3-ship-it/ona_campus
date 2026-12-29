@@ -35,6 +35,16 @@ Route::get('/pricing', [LandingController::class, 'pricing'])->name('pricing');
 Route::get('/privacy', [LandingController::class, 'privacy'])->name('privacy');
 Route::get('/terms', [LandingController::class, 'terms'])->name('terms');
 Route::get('/institutions/{slug}', [InstitutionPublicController::class, 'show'])->name('institutions.show');
+Route::controller(\App\Http\Controllers\InstitutionSiteController::class)->prefix('/institutions/{slug}')->name('institutions.')->group(function () {
+    Route::get('/academics', 'academics')->name('academics');
+    Route::get('/admissions', 'admissions')->name('admissions');
+    Route::get('/news', 'news')->name('news');
+    Route::get('/news/{post}', 'post')->name('post');
+    Route::get('/events', 'events')->name('events');
+    Route::get('/campus-life', 'campusLife')->name('campus-life');
+    Route::get('/gallery', 'gallery')->name('gallery');
+    Route::get('/contact', 'contact')->name('contact');
+});
 
 // Connecting the platform's Gmail sender is a platform-administration action.
 // (Previously public: anyone could start the flow and plant their own refresh token.)

@@ -89,6 +89,24 @@
     </div>
 </section>
 
+
+{{-- Campus photography (licensed, credited; illustrative only) ------------ --}}
+@php($band = [\App\Support\CampusPhotos::one('lecture'), \App\Support\CampusPhotos::one('library'), \App\Support\CampusPhotos::one('graduation')])
+<section class="border-t border-line bg-white py-16 sm:py-20" aria-labelledby="campus-band">
+    <div class="mk-container">
+        <div class="grid gap-6 lg:grid-cols-[.8fr_1.2fr] lg:items-end">
+            <div><p class="mk-eyebrow">Made for campuses like these</p><h2 id="campus-band" class="mk-h2 mt-4">From the lecture hall to the graduation ground.</h2></div>
+            <p class="text-[1.0625rem] leading-8 text-ink-muted">Built around how Nigerian universities, polytechnics, colleges and schools actually run: sessions and semesters, CA and examination scores, departmental approval and bursary verification.</p>
+        </div>
+        <div class="mt-12 grid gap-4 md:grid-cols-[1.3fr_1fr_1fr]">
+            @foreach($band as $i => $photo)
+                @include('institutions._figure', ['photo' => $photo, 'class' => ($i === 0 ? 'aspect-[4/3] md:aspect-auto md:h-[26rem]' : 'aspect-[4/3] md:aspect-auto md:h-[26rem]') . ' reveal'])
+            @endforeach
+        </div>
+        <p class="mt-3 text-xs text-ink-muted">Illustrative photographs from Wikimedia Commons; the institutions pictured do not endorse or use {{ brand_name() }}.</p>
+    </div>
+</section>
+
 {{-- Roles ------------------------------------------------------------------ --}}
 @php($roles = [
     'Students' => ['Register for eligible courses and see why a course is blocked', 'Timetable, attendance percentages and alerts', 'Published results, GPA, CGPA and a downloadable statement of result', 'Invoices, payment submission and receipts'],

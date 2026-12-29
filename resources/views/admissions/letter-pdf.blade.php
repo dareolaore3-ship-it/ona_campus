@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Admission letter</title>
-<style>body{font-family:DejaVu Serif,Georgia,serif;font-size:12.5px;color:#14201C;margin:40px;line-height:1.6}h1{font-size:20px;margin:0}.muted{color:#5B6862;font-family:DejaVu Sans,Arial,sans-serif;font-size:10.5px}.bar{border-top:3px solid #0F5C4F;margin:12px 0 24px}</style></head><body>
+<style>body{font-family:DejaVu Serif,Georgia,serif;font-size:12.5px;color:#0B1630;margin:40px;line-height:1.6}h1{font-size:20px;margin:0}.muted{color:#4A5872;font-family:DejaVu Sans,Arial,sans-serif;font-size:10.5px}.bar{border-top:3px solid #2149D8;margin:12px 0 24px}</style></head><body>
 <h1>{{ $institution->name }}</h1>
 <p class="muted">{{ collect([$institution->address, $institution->city, $institution->state, $institution->country])->filter()->join(', ') }}</p>
 <div class="bar"></div>
