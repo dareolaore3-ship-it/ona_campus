@@ -18,7 +18,7 @@
     @else
         @php
             $statusTone = match($report['payment']['status']) { 'Cleared' => 'success', 'Outstanding', 'Pending' => 'warning', default => 'secondary' };
-            $currency = strtoupper(\App\Models\Student::find(request('student_id'))?->university?->setting('currency') ?? 'NGN');
+            $currency = $report['institution']['currency'] ?? 'NGN';
         @endphp
         <div class="alert-info print:hidden" role="note"><x-icon name="info" class="h-5 w-5 shrink-0" /><span>Emailing the report is a demonstration: the button below records the request in the audit log but does not send an email.</span></div>
         <form method="POST" action="{{ route('parent.academic-report.send') }}" class="print:hidden">@csrf<input type="hidden" name="student_id" value="{{ request('student_id') }}"><input type="hidden" name="academic_year" value="{{ request('academic_year') }}"><input type="hidden" name="semester" value="{{ request('semester') }}"><button class="btn-secondary" type="submit"><x-icon name="mail" class="h-4 w-4" /> Email me this report (demo)</button></form>

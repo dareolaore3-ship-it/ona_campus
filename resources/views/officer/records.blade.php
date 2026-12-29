@@ -1,33 +1,31 @@
 @extends('layouts.app')
 @section('title', $title . ' · ' . institution_name())
 @section('content')
-<div class="animate-fade-in space-y-6">
-    <div class="page-header mb-0">
-        <div><h1 class="page-title">{{ $title }}</h1><p class="page-subtitle">{{ $department?->name ?? 'University-wide academic overview' }}</p></div>
-        <span class="role-badge">{{ auth()->user()->role?->name }}</span>
-    </div>
-    <div class="card overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="min-w-full">
-                <thead><tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-                    @if($type === 'students')<th class="px-6 py-4">Student</th><th class="px-6 py-4">Student ID</th><th class="px-6 py-4">Level</th><th class="px-6 py-4">Email</th>
-                    @elseif($type === 'lecturers')<th class="px-6 py-4">Lecturer</th><th class="px-6 py-4">Staff ID</th><th class="px-6 py-4">Email</th>
-                    @else<th class="px-6 py-4">Course</th><th class="px-6 py-4">Level</th><th class="px-6 py-4">Semester</th><th class="px-6 py-4">Academic Session</th><th class="px-6 py-4">Lecturer</th>@endif
+<div class="space-y-6">
+    <x-page-header eyebrow="Records" :title="$title" :subtitle="($department?->name ?? 'Institution-wide') . ' · ' . number_format($records->total()) . ' on record'" />
+    @if($records->isEmpty())
+        <x-empty :title="'No ' . strtolower($type) . ' in this scope yet'" icon="folder-open" />
+    @else
+        <div class="table-wrap">
+            <table class="data-table">
+                <caption class="sr-only">{{ $title }}</caption>
+                <thead><tr>
+                    @if($type === 'students')<th scope="col">Student</th><th scope="col">Student number</th><th scope="col">Level</th><th scope="col">Email</th>
+                    @elseif($type === 'lecturers')<th scope="col">Lecturer</th><th scope="col">Staff number</th><th scope="col">Email</th>
+                    @else<th scope="col">Course</th><th scope="col">Level</th><th scope="col">Semester</th><th scope="col">Session</th><th scope="col">Lecturer</th>@endif
                 </tr></thead>
-                <tbody class="divide-y divide-slate-100">
-                @forelse($records as $record)
-                    <tr class="text-sm text-slate-700">
-                    @if($type === 'students')<td class="px-6 py-4 font-semibold">{{ $record->user?->name }}</td><td class="px-6 py-4">{{ $record->student_id }}</td><td class="px-6 py-4">{{ $record->year }}00 Level</td><td class="px-6 py-4">{{ $record->user?->email }}</td>
-                    @elseif($type === 'lecturers')<td class="px-6 py-4 font-semibold">{{ $record->user?->name }}</td><td class="px-6 py-4">{{ $record->employee_id }}</td><td class="px-6 py-4">{{ $record->user?->email }}</td>
-                    @else<td class="px-6 py-4"><span class="font-semibold">{{ $record->code }}</span><span class="block text-xs text-slate-500">{{ $record->name }}</span></td><td class="px-6 py-4">{{ $record->year }}00</td><td class="px-6 py-4">{{ $record->semester }}</td><td class="px-6 py-4">{{ $record->academic_year ?? 'Current session' }}</td><td class="px-6 py-4">{{ $record->lecturer?->user?->name ?? 'Unassigned' }}</td>@endif
+                <tbody>
+                @foreach($records as $record)
+                    <tr>
+                    @if($type === 'students')<td class="font-medium text-ink">{{ $record->user?->name }}</td><td class="font-mono text-xs">{{ $record->student_id }}</td><td>{{ $record->year }}00L</td><td>{{ $record->user?->email }}</td>
+                    @elseif($type === 'lecturers')<td class="font-medium text-ink">{{ $record->user?->name }}</td><td class="font-mono text-xs">{{ $record->employee_id }}</td><td>{{ $record->user?->email }}</td>
+                    @else<td><span class="font-mono text-xs text-ink-muted">{{ $record->code }}</span><span class="block text-ink">{{ $record->name }}</span></td><td>{{ $record->year }}00L</td><td>{{ $record->semester }}</td><td>{{ $record->academic_year ?? 'Current session' }}</td><td>{{ $record->lecturer?->user?->name ?? 'Unassigned' }}</td>@endif
                     </tr>
-                @empty
-                    <tr><td colspan="6" class="px-6 py-10 text-center text-slate-500">No {{ strtolower($type) }} have been assigned to this scope yet.</td></tr>
-                @endforelse
+                @endforeach
                 </tbody>
             </table>
         </div>
-        <div class="p-4">{{ $records->links() }}</div>
-    </div>
+        {{ $records->links() }}
+    @endif
 </div>
 @endsection

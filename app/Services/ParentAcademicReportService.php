@@ -42,7 +42,7 @@ final class ParentAcademicReportService
 
         return [
             'parent' => ['name' => $parent->user->name, 'email' => $parent->user->email],
-            'institution' => ['name' => $approvedStudent->university?->name ?? brand_name(), 'code' => $approvedStudent->university?->code],
+            'institution' => ['name' => $approvedStudent->university?->name ?? brand_name(), 'code' => $approvedStudent->university?->code, 'currency' => strtoupper($approvedStudent->university?->setting('currency') ?? 'NGN')],
             'student' => ['name' => $approvedStudent->user->name, 'student_id' => $approvedStudent->student_id, 'department' => $approvedStudent->department?->name, 'year' => $approvedStudent->year],
             'academic_period' => ['academic_year' => $academicYear, 'semester' => $semester],
             'registration' => [
