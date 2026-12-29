@@ -21,7 +21,7 @@
             <tr @class(['bg-danger-50/50' => $pct !== null && $pct < $threshold])>
                 <td><a href="{{ route('registry.students.show', $row['student']) }}" class="font-medium text-ink hover:underline">{{ $row['student']->user->name }}</a><span class="block text-xs">{{ $row['student']->student_id }}</span></td>
                 <td class="num">{{ $row['summary']['present'] }}</td><td class="num">{{ $row['summary']['late'] }}</td><td class="num">{{ $row['summary']['absent'] }}</td><td class="num">{{ $row['summary']['excused'] }}</td>
-                <td class="num font-semibold {{ $pct !== null && $pct < $threshold ? 'text-danger-700' : 'text-ink' }}">{{ $pct !== null ? $pct . '%' : '—' }}</td>
+                <td class="num font-semibold {{ $pct !== null && $pct < $threshold ? 'text-danger-700' : 'text-ink' }}">{{ $pct !== null ? $pct . '%' : '—' }}@if($pct !== null && $pct < $threshold)<span class="badge-danger ml-2">Below {{ rtrim(rtrim(number_format($threshold, 1), '0'), '.') }}%</span>@endif</td>
             </tr>
         @empty
             <tr><td colspan="6" class="text-center text-ink-muted">No registered students for this term.</td></tr>

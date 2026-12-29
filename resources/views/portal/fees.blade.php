@@ -28,7 +28,7 @@
                     <ul class="mt-2 divide-y divide-line text-sm" role="list">
                         @foreach($invoice->payments as $p)
                             <li class="flex flex-wrap items-center justify-between gap-2 py-2"><span>{{ $cur }} {{ number_format((float) $p->amount, 2) }} · {{ \App\Models\FeePayment::METHODS[$p->method] ?? $p->method }} · ref {{ $p->reference }}<span class="block text-xs text-ink-muted">paid {{ $p->paid_on->format('j M Y') }}@if($p->review_note) · {{ $p->review_note }}@endif</span></span>
-                                <span class="flex items-center gap-2"><x-status-badge :status="$p->status" />@if($p->status === 'verified')<a href="{{ route($receiptRoute, $p) }}" class="btn-ghost btn-sm"><x-icon name="receipt" class="h-4 w-4" /> Receipt</a>@endif</span></li>
+                                <span class="flex items-center gap-2"><x-status-badge :status="$p->status" />@if($p->status === 'verified')<a href="{{ route($receiptRoute, $p) }}" class="btn-ghost btn-sm"><x-icon name="receipt" class="h-4 w-4" /> Receipt {{ $p->receipt_number }}</a>@endif</span></li>
                         @endforeach
                     </ul>
                 @endif

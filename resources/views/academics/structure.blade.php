@@ -70,7 +70,7 @@
                 @forelse($calendar as $entry)
                     <li class="flex items-start gap-3">
                         <span class="flex w-12 shrink-0 flex-col items-center rounded-md border border-line bg-paper py-1 text-center" aria-hidden="true"><span class="text-[10px] font-semibold uppercase text-accent-600">{{ $entry->starts_on->format('M') }}</span><span class="font-display text-lg font-semibold leading-none">{{ $entry->starts_on->format('d') }}</span></span>
-                        <div class="min-w-0 flex-1"><p class="text-sm font-medium">{{ $entry->title }}</p><p class="text-xs text-ink-muted">{{ \App\Models\CalendarEntry::CATEGORIES[$entry->category] ?? $entry->category }}@if($entry->ends_on) · until {{ $entry->ends_on->format('j M') }}@endif @if($entry->is_public) · public @endif</p></div>
+                        <div class="min-w-0 flex-1"><p class="text-sm font-medium">{{ $entry->title }}</p><p class="text-xs text-ink-muted">{{ \App\Models\CalendarEntry::CATEGORIES[$entry->category] ?? $entry->category }}@if($entry->ends_on) · until {{ $entry->ends_on->format('j M') }}@endif · {{ \App\Models\CalendarEntry::AUDIENCES[$entry->audience ?? 'everyone'] ?? '' }}@if($entry->is_public) · public @endif</p></div>
                         <form method="POST" action="{{ route('universityadmin.academics.calendar.destroy', $entry) }}">@csrf @method('DELETE')<button class="btn-ghost btn-sm" aria-label="Remove {{ $entry->title }}"><x-icon name="trash-2" class="h-4 w-4" /></button></form>
                     </li>
                 @empty
@@ -85,7 +85,11 @@
                     <div><label class="form-label" for="c-start">From</label><input id="c-start" type="date" name="starts_on" class="form-input" required></div>
                     <div><label class="form-label" for="c-end">To</label><input id="c-end" type="date" name="ends_on" class="form-input"></div>
                 </div>
-                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_public" value="1" class="form-check"> Show on the public page</label>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div><label class="form-label" for="c-aud">Who sees it</label><select id="c-aud" name="audience" class="form-input">@foreach(\App\Models\CalendarEntry::AUDIENCES as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach</select></div>
+                    <div><label class="form-label" for="c-note">Note (optional)</label><input id="c-note" name="description" class="form-input" maxlength="500"></div>
+                </div>
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_public" value="1" class="form-check"> Also show on the public website (never for staff-only dates)</label>
                 <button class="btn-secondary">Add date</button>
             </form>
         </div>

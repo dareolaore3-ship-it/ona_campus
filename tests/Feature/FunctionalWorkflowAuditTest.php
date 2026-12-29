@@ -65,7 +65,7 @@ class FunctionalWorkflowAuditTest extends TestCase
         $enrollment = Enrollment::where('student_id', $student->id)->where('course_id', $course->id)->firstOrFail();
         $this->post(route('student.enrollments.drop', $enrollment))->assertRedirect()->assertSessionHas('success');
         $this->assertDatabaseHas('enrollments', ['id' => $enrollment->id, 'status' => 'dropped']);
-        $this->get(route('student.courses'))->assertOk()->assertSee('No enrolled courses');
+        $this->get(route('student.courses'))->assertOk()->assertSee('No registered courses yet');
     }
 
     public function test_student_registration_rejects_duplicates_and_ineligible_courses(): void

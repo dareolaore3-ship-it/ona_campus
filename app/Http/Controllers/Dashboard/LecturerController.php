@@ -319,9 +319,9 @@ class LecturerController extends Controller
         ));
     }
 
-    public function timetable()
+    public function timetable(\App\Services\Academic\PersonalTimetable $timetable)
     {
-        return view('lecturer.timetable', ['schedule' => $this->getLecturer()->getWeeklySchedule()]);
+        return view('lecturer.timetable', $timetable->forLecturer($this->getLecturer()));
     }
 
     public function markAttendance(Request $request)

@@ -142,18 +142,26 @@ class AcademicStructureController extends Controller
     {
         $data = $request->validate([
             'title' => 'required|string|max:255',
+            'description' => 'nullable|string|max:500',
             'category' => ['required', Rule::in(array_keys(CalendarEntry::CATEGORIES))],
+            'audience' => ['nullable', Rule::in(array_keys(CalendarEntry::AUDIENCES))],
+            'academic_term_id' => ['nullable', 'integer', Rule::exists('academic_terms', 'id')->where('university_id', $this->institutionId())],
             'starts_on' => 'required|date',
             'ends_on' => 'nullable|date|after_or_equal:starts_on',
             'is_public' => 'sometimes|boolean',
         ]);
-        CalendarEntry::create($data + ['university_id' => $this->institutionId(), 'is_public' => $request->boolean('is_public'), 'academic_term_id' => app(AcademicCalendar::class)->currentTerm($this->institutionId())?->id]);
+        $data['audience'] = $data['audience'] ?? 'everyone';
+        // A staff-only date is never shown on the public website.
+        $public = $request->boolean('is_public') && $data['audience'] !== 'staff';
+        CalendarEntry::create(array_merge($data, ['university_id' => $this->institutionId(), 'is_public' => $public, 'academic_term_id' => $data['academic_term_id'] ?? app(AcademicCalendar::class)->currentTerm($this->institutionId())?->id]));
+        $this->logActivity('calendar.created', "Calendar entry \"{$data['title']}\" added", CalendarEntry::class, null);
 
         return $this->success('Calendar entry added.');
     }
 
     public function destroyCalendarEntry(CalendarEntry $entry)
     {
+        $this->logActivity('calendar.deleted', "Calendar entry \"{$entry->title}\" removed", CalendarEntry::class, $entry->id);
         $entry->delete();
 
         return $this->success('Calendar entry removed.');

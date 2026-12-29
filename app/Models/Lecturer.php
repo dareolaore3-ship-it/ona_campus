@@ -98,10 +98,13 @@ class Lecturer extends Model
     public function getWeeklySchedule(): array
     {
         return Timetable::where('lecturer_id', $this->id)
-            ->where('academic_year', now()->year . '-' . (now()->year + 1))
+            ->where('academic_year', app(\App\Services\Academic\AcademicCalendar::class)->currentAcademicYear($this->university_id))
+            ->where('entry_type', '!=', 'exam')
             ->with('course')
-            ->orderBy('day')->orderBy('start_time')
-            ->get()->map(fn ($entry) => [
+            ->orderBy('start_time')
+            ->get()
+            ->sortBy(fn ($entry) => array_search($entry->day, \App\Services\Academic\PersonalTimetable::DAYS, true) . $entry->start_time)
+            ->values()->map(fn ($entry) => [
                 'course' => $entry->course->name, 'code' => $entry->course->code,
                 'students' => $entry->course->enrollments()->where('status', 'enrolled')->where('semester', $entry->semester)->where('academic_year', $entry->academic_year)->count(),
                 'time' => substr($entry->start_time, 0, 5) . ' - ' . substr($entry->end_time, 0, 5),

@@ -24,6 +24,43 @@ class CourseRegistrationService
     ) {
     }
 
+    /**
+     * Courses the student may register this term: their department's courses
+     * for their level, courses attached to their programme (any department,
+     * e.g. general studies), and carry-overs they previously failed.
+     */
+    public function availableQuery(Student $student, string $academicYear)
+    {
+        $carryOvers = $this->carryOverCourseIds($student);
+
+        return Course::where('university_id', $student->university_id)
+            ->where('status', 'active')
+            ->whereNull('archived_at')
+            ->where('semester', $student->semester)
+            ->where(fn ($q) => $q->whereNull('academic_year')->orWhere('academic_year', $academicYear))
+            ->where(function ($q) use ($student, $carryOvers) {
+                $q->where(fn ($own) => $own->where('department_id', $student->department_id)->where('year', $student->year)
+                        ->where(fn ($p) => $p->whereNull('programme_id')->when($student->programme_id, fn ($p) => $p->orWhere('programme_id', $student->programme_id))))
+                    ->when($student->programme_id, fn ($q) => $q->orWhere(fn ($prog) => $prog->where('programme_id', $student->programme_id)->where('year', $student->year)))
+                    ->orWhereIn('id', $carryOvers);
+            });
+    }
+
+    public function eligible(Student $student, Course $course, string $academicYear): bool
+    {
+        return $this->availableQuery($student, $academicYear)->whereKey($course->id)->exists();
+    }
+
+    /** @return array<int, int> courses with a published failing result and no later pass */
+    public function carryOverCourseIds(Student $student): array
+    {
+        $passPoint = $this->grading->defaultScale($student->university_id)?->pass_point ?? 1.0;
+        $published = Result::where('student_id', $student->id)->where('status', 'published')->get(['course_id', 'grade_points']);
+        $passed = $published->where('grade_points', '>=', $passPoint)->pluck('course_id')->all();
+
+        return $published->where('grade_points', '<', $passPoint)->pluck('course_id')->reject(fn ($id) => in_array($id, $passed))->unique()->map(fn ($i) => (int) $i)->values()->all();
+    }
+
     /** Prerequisites the student has not yet passed (published, passing grade). */
     public function missingPrerequisites(Student $student, Course $course): Collection
     {

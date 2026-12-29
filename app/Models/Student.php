@@ -103,36 +103,18 @@ class Student extends Model
         return $this->hasMany(AiInsight::class);
     }
 
+    /** Same formula as AttendanceService::tally(): excused excluded, late per institution rule. */
     public function getAttendanceRate(): float
     {
-        $total = $this->attendances()->count();
-        if ($total === 0) return 0;
-        $present = $this->attendances()->whereIn('status', ['present', 'excused'])->count();
-        return round(($present / $total) * 100, 1);
+        return (float) ($this->getAttendanceStats()['rate']);
     }
 
     public function getAttendanceStats(): array
     {
-        $total = $this->attendances()->count();
-        if ($total === 0) {
-            return [
-                'total' => 0,
-                'present' => 0,
-                'absent' => 0,
-                'late' => 0,
-                'excused' => 0,
-                'rate' => 0,
-            ];
-        }
+        $counts = $this->attendances()->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status')->all();
+        $tally = \App\Services\Academic\AttendanceService::tally($counts, (bool) ($this->university?->setting('late_counts_as_present') ?? true));
 
-        return [
-            'total' => $total,
-            'present' => $this->attendances()->where('status', 'present')->count(),
-            'absent' => $this->attendances()->where('status', 'absent')->count(),
-            'late' => $this->attendances()->where('status', 'late')->count(),
-            'excused' => $this->attendances()->where('status', 'excused')->count(),
-            'rate' => $this->getAttendanceRate(),
-        ];
+        return ['total' => $tally['total'], 'present' => $tally['present'], 'absent' => $tally['absent'], 'late' => $tally['late'], 'excused' => $tally['excused'], 'rate' => $tally['percentage'] ?? 0];
     }
 
     public function getCurrentEnrollments()

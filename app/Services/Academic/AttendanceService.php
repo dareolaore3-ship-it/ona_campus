@@ -123,12 +123,25 @@ class AttendanceService
         if ($academicYear) {
             $q->whereHas('session', fn ($s) => $s->where('academic_year', $academicYear)->when($semester, fn ($s) => $s->where('semester', $semester)));
         }
-        $counts = $q->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
+        $counts = $q->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status')->all();
+
+        return self::tally($counts, (bool) ($student->university?->setting('late_counts_as_present') ?? true));
+    }
+
+    /**
+     * The one attendance formula used everywhere (student, parent, lecturer,
+     * admin, reports): excused records are left out of the denominator, late
+     * arrivals count as attended when the institution says so.
+     *
+     * @param array<string, int> $counts status => count
+     * @return array{total: int, present: int, late: int, absent: int, excused: int, percentage: ?float}
+     */
+    public static function tally(array $counts, bool $lateCounts = true): array
+    {
         $present = (int) ($counts['present'] ?? 0);
         $late = (int) ($counts['late'] ?? 0);
         $absent = (int) ($counts['absent'] ?? 0) + (int) ($counts['medical'] ?? 0);
         $excused = (int) ($counts['excused'] ?? 0);
-        $lateCounts = (bool) ($student->university?->setting('late_counts_as_present') ?? true);
         $attended = $present + ($lateCounts ? $late : 0);
         $denominator = $present + $late + $absent;
 

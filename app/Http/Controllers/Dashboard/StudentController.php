@@ -115,38 +115,26 @@ class StudentController extends Controller
             ->where('status', 'enrolled')
             ->where('semester', $student->semester)
             ->where('academic_year', $academicYear)
-            ->whereHas('course', fn ($query) => $query
-                ->where('university_id', $student->university_id)
-                ->where('department_id', $student->department_id)
-                ->where('year', $student->year)
-                ->where('semester', $student->semester)
-                ->where('status', 'active')
-                ->where(function ($sessionQuery) use ($academicYear) {
-                    $sessionQuery->whereNull('academic_year')->orWhere('academic_year', $academicYear);
-                }))
+            ->whereHas('course', fn ($query) => $query->where('university_id', $student->university_id))
             ->with(['course.lecturer.user', 'course.department'])
             ->latest()
             ->paginate(15);
 
-        $availableCourses = Course::where('university_id', $student->university_id)
-            ->where('department_id', $student->department_id)
-            ->where('year', $student->year)
-            ->where('semester', $student->semester)
-            ->where(function ($query) use ($academicYear) {
-                $query->whereNull('academic_year')->orWhere('academic_year', $academicYear);
-            })
-            ->where('status', 'active')
-            ->whereNotIn('id', function ($query) use ($student, $academicYear) {
-                $query->select('course_id')->from('enrollments')
-                    ->where('student_id', $student->id)
-                    ->where('status', 'enrolled')
-                    ->where('semester', $student->semester)
-                    ->where('academic_year', $academicYear);
-            })
+        $registration = app(\App\Services\Academic\CourseRegistrationService::class);
+        $taken = Enrollment::where('student_id', $student->id)->whereIn('status', ['enrolled', 'pending'])
+            ->where('semester', $student->semester)->where('academic_year', $academicYear)->pluck('course_id');
+        $availableCourses = $registration->availableQuery($student, $academicYear)
+            ->whereNotIn('id', $taken)
             ->with(['lecturer.user', 'department'])
+            ->orderBy('code')
             ->get();
+        $pending = Enrollment::with('course')->where('student_id', $student->id)->where('status', 'pending')
+            ->where('academic_year', $academicYear)->get();
+        $carryOvers = $registration->carryOverCourseIds($student);
+        $unitsRegistered = $registration->registeredUnits($student, $academicYear, (string) $student->semester);
+        $maxUnits = (int) ($student->university?->setting('max_credits_per_term') ?? 30);
 
-        return view('student.courses.index', compact('enrollments', 'availableCourses'));
+        return view('student.courses.index', compact('enrollments', 'availableCourses', 'pending', 'carryOvers', 'unitsRegistered', 'maxUnits', 'academicYear'));
     }
 
     public function enrollCourse(Request $request)
@@ -164,12 +152,10 @@ class StudentController extends Controller
 
         $course = Course::findOrFail($validated['course_id']);
 
-        if ($course->university_id !== $student->university_id
-            || $course->department_id !== $student->department_id
-            || $course->year !== $student->year
-            || $course->semester !== $student->semester
-            || ($course->academic_year !== null && $course->academic_year !== $academicYear)
-            || $course->status !== 'active') {
+        if ((int) $course->university_id !== (int) $student->university_id) {
+            abort(404);
+        }
+        if (! app(\App\Services\Academic\CourseRegistrationService::class)->eligible($student, $course, $academicYear)) {
             abort(403, 'You cannot enroll in this course.');
         }
 
@@ -331,29 +317,9 @@ class StudentController extends Controller
         return view('student.results.index', compact('results', 'gradeDistribution', 'performance'));
     }
 
-    public function timetable()
+    public function timetable(\App\Services\Academic\PersonalTimetable $timetable)
     {
-        $student = $this->getStudent();
-        $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-        $academicYear = $this->currentAcademicYear();
-        $schedule = Timetable::where('department_id', $student->department_id)
-            ->where('year', $student->year)
-            ->where('semester', $student->semester)
-            ->where('academic_year', $academicYear)
-            ->whereHas('course', fn ($query) => $query
-                ->where('university_id', $student->university_id)
-                ->where('department_id', $student->department_id)
-                ->where('year', $student->year)
-                ->where('semester', $student->semester)
-                ->where('status', 'active'))
-            ->whereHas('course.enrollments', fn ($query) => $query->where('student_id', $student->id)->where('status', 'enrolled')->whereColumn('semester', 'timetables.semester')->whereColumn('academic_year', 'timetables.academic_year'))
-            ->with(['course', 'lecturer.user'])
-            ->orderBy('start_time')
-            ->get()
-            ->groupBy('day');
-        $schedule = collect($days)->mapWithKeys(fn ($day) => [$day => $schedule->get($day, collect())]);
-
-        return view('student.timetable', compact('schedule', 'days', 'academicYear'));
+        return view('student.timetable', $timetable->forStudent($this->getStudent()));
     }
 
     public function parentRequests()

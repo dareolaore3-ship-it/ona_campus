@@ -78,6 +78,8 @@ class LecturerGradebookController extends Controller
 
     public function requestCorrection(Request $request, Result $result, ResultWorkflowService $workflow)
     {
+        // A result whose course is outside the lecturer's institution resolves to no course: not found.
+        abort_unless($result->course, 404);
         $this->ownCourse($result->course);
         $data = $request->validate(['ca_score' => 'nullable|numeric|min:0|max:100', 'exam_score' => 'nullable|numeric|min:0|max:100', 'reason' => 'required|string|min:10|max:1000']);
         $workflow->requestCorrection(auth()->user(), $result, $data['ca_score'] ?? null, $data['exam_score'] ?? null, $data['reason']);

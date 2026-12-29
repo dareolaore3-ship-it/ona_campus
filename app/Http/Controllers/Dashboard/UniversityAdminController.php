@@ -343,8 +343,9 @@ class UniversityAdminController extends Controller
         $courses = $query->latest()->paginate(20)->withQueryString();
         $departments = Department::where('university_id', $universityId)->active()->get();
         $lecturers = Lecturer::where('university_id', $universityId)->active()->get();
+        $programmes = \App\Models\Programme::where('university_id', $universityId)->orderBy('name')->get();
 
-        return view('admin.courses.index', compact('courses', 'departments', 'lecturers'));
+        return view('admin.courses.index', compact('courses', 'departments', 'lecturers', 'programmes'));
     }
 
     public function storeCourse(Request $request)
@@ -362,6 +363,7 @@ class UniversityAdminController extends Controller
             'type' => 'required|in:core,elective,practical,theory',
             'hours_per_week' => 'required|integer|min:1|max:40',
             'max_students' => 'nullable|integer|min:1',
+            'programme_id' => ['nullable', 'integer', Rule::exists('programmes', 'id')->where('university_id', $this->getUniversityId())],
         ]);
 
         abort_unless(Department::whereKey($validated['department_id'])->where('university_id', $this->getUniversityId())->exists(), 422);

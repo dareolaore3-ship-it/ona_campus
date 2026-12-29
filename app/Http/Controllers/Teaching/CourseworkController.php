@@ -65,7 +65,7 @@ class CourseworkController extends Controller
 
     public function destroyMaterial(Request $request, CourseMaterial $material)
     {
-        $this->assertTeaches($request, $material->course);
+        $this->assertTeaches($request, $material?->course);
         if ($material->file_path) {
             Storage::disk('local')->delete($material->file_path);
         }
@@ -102,7 +102,7 @@ class CourseworkController extends Controller
     public function grade(Request $request, AssignmentSubmission $submission)
     {
         $assignment = $submission->assignment;
-        $this->assertTeaches($request, $assignment->course);
+        $this->assertTeaches($request, $assignment?->course);
         $data = $request->validate([
             'score' => 'required|numeric|min:0|max:' . $assignment->max_score,
             'feedback' => 'nullable|string|max:5000',
@@ -118,7 +118,7 @@ class CourseworkController extends Controller
         $user = $request->user();
         $ownsIt = $user->student && $submission->student_id === $user->student->id;
         if (! $ownsIt) {
-            $this->assertTeaches($request, $submission->assignment->course);
+            $this->assertTeaches($request, $submission->assignment?->course);
         }
         abort_unless($submission->file_path && Storage::disk('local')->exists($submission->file_path), 404);
 
@@ -188,7 +188,7 @@ class CourseworkController extends Controller
         if ($user->student) {
             $this->assertRegistered($request, $material->course);
         } else {
-            $this->assertTeaches($request, $material->course);
+            $this->assertTeaches($request, $material?->course);
         }
         abort_unless($material->file_path && Storage::disk('local')->exists($material->file_path), 404);
 

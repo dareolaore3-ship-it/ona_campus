@@ -58,12 +58,10 @@ class ParentPortalController extends Controller
         return StudentAcademicsController::receiptPdf($payment);
     }
 
-    public function timetable(Student $student)
+    public function timetable(Student $student, \App\Services\Academic\PersonalTimetable $timetable)
     {
         $student = $this->child($student);
-        $courseIds = $student->enrollments()->where('status', 'enrolled')->pluck('course_id');
-        $entries = Timetable::with(['course', 'lecturer.user'])->whereIn('course_id', $courseIds)->orderByRaw("CASE day WHEN 'Monday' THEN 1 WHEN 'Tuesday' THEN 2 WHEN 'Wednesday' THEN 3 WHEN 'Thursday' THEN 4 WHEN 'Friday' THEN 5 ELSE 6 END")->orderBy('start_time')->get();
 
-        return view('portal.timetable', ['entries' => $entries, 'student' => $student->load('user'), 'title' => $student->user->name . '’s timetable']);
+        return view('portal.timetable', $timetable->forStudent($student) + ['student' => $student->load('user'), 'title' => $student->user->name . '’s timetable']);
     }
 }

@@ -143,6 +143,20 @@
     .section-title { @apply font-display text-lg font-semibold text-ink; }
     .chip { @apply inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium text-ink-soft; }
 
+    /* ---------- Personal timetable week ---------- */
+    .week-grid { @apply grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6; }
+    .week-day { @apply card flex min-h-[7rem] flex-col p-2.5; }
+    .week-day.is-today { @apply border-primary-300 ring-1 ring-primary-200; }
+    .week-day-title { @apply mb-2 flex items-center justify-between px-1.5 pt-1 text-sm font-semibold text-ink; }
+    .week-today { @apply rounded bg-accent-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-700; }
+    .week-free { @apply px-1.5 pb-2 text-xs text-ink-muted; }
+    .week-day.is-free { @apply bg-paper/60; }
+    .week-slot { @apply rounded-md border border-line bg-white p-2.5 border-l-[3px] border-l-primary-600; }
+    .week-slot-time { @apply text-[11px] font-semibold tabular-nums text-primary-700; }
+    .week-slot-code { @apply mt-0.5 text-sm font-semibold text-ink; }
+    .week-slot-name { @apply truncate text-xs text-ink-muted; }
+    .week-slot-meta { @apply mt-1 flex items-center gap-1 text-xs text-ink-soft; }
+
     /* Institution hero inside dashboards */
     .university-hero { @apply surface-navy rounded-[var(--ona-radius-lg)] px-6 py-7 sm:px-8 sm:py-8; }
     .university-hero::after { content: ''; @apply pointer-events-none absolute inset-0 -z-10 opacity-100; background-image: linear-gradient(to right, rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 40px 40px; mask-image: linear-gradient(to left, #000 10%, transparent 70%); }
