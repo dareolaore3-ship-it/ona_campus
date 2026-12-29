@@ -206,8 +206,23 @@ class ParentController extends Controller
         $recentResults = $student->getRecentResults(10);
         $gradeDistribution = $student->getGradeDistribution();
         $performanceTrend = $student->getPerformanceTrend();
-        $paymentSummary = $student->getPaymentSummary();
         $currentGPA = $student->getCurrentGPA();
+        $performance = app(\App\Services\AcademicPerformanceService::class)->analyze($student);
+
+        // Fees come from the institution's invoices (the current billing module), in its own currency.
+        $invoices = \App\Models\Invoice::withoutGlobalScope('institution')
+            ->where('student_id', $student->id)
+            ->whereNull('cancelled_at')
+            ->latest()
+            ->get();
+        $feeSummary = [
+            'billed' => (float) $invoices->sum('total'),
+            'paid' => (float) $invoices->sum('amount_paid'),
+            'outstanding' => (float) $invoices->sum(fn ($invoice) => $invoice->balance()),
+            'overdue' => $invoices->filter->isOverdue()->count(),
+            'open' => $invoices->filter(fn ($invoice) => $invoice->balance() > 0)->values(),
+        ];
+        $currency = strtoupper($student->university?->setting('currency') ?? 'NGN');
 
         return view('parent.child-performance', compact(
             'student',
@@ -215,8 +230,10 @@ class ParentController extends Controller
             'recentResults',
             'gradeDistribution',
             'performanceTrend',
-            'paymentSummary',
-            'currentGPA'
+            'currentGPA',
+            'performance',
+            'feeSummary',
+            'currency'
         ));
     }
 
