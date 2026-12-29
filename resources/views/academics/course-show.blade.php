@@ -21,7 +21,7 @@
         </div>
         <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Student</th><th>Session</th><th>Term</th><th>Status</th><th>Since</th></tr></thead><tbody>
             @forelse($enrolments as $e)
-                <tr><td><a class="font-medium text-ink hover:underline" href="{{ route('registry.students.show', $e->student) }}">{{ $e->student->user->name }}</a><span class="block text-xs text-ink-muted">{{ $e->student->student_id }}</span></td><td>{{ $e->academic_year }}</td><td>{{ $e->semester }}</td><td><x-status-badge :status="$e->status" /></td><td class="text-xs">{{ $e->enrollment_date?->format('j M Y') }}</td></tr>
+                <tr><td><a class="font-medium text-ink hover:underline" href="{{ route('registry.students.show', $e->student) }}">{{ $e->student->user->name }}</a><span class="block text-xs text-ink-muted">{{ $e->student->student_id }}</span></td><td class="whitespace-nowrap">{{ $e->academic_year }}</td><td>{{ $e->semester }}</td><td><x-status-badge :status="$e->status" /></td><td class="text-xs">{{ $e->enrollment_date?->format('j M Y') }}</td></tr>
             @empty
                 <tr><td colspan="5"><x-empty title="No registrations yet" icon="users" class="border-0" /></td></tr>
             @endforelse

@@ -8,6 +8,9 @@ export default {
         './resources/views/**/*.blade.php',
     ],
 
+    // Badge tones built at runtime as `badge-{{ $model->get…Color() }}`, so they never appear literally.
+    safelist: ['badge-primary', 'badge-success', 'badge-danger', 'badge-warning', 'badge-info', 'badge-secondary', 'badge-accent'],
+
     theme: {
         extend: {
             colors: {

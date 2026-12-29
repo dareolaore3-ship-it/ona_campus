@@ -32,9 +32,9 @@
                                     <tr>
                                         <td><span class="font-medium text-ink">{{ $student->user?->name }}</span><span class="block font-mono text-xs text-ink-muted">{{ $student->student_id }}</span><input type="hidden" name="attendance[{{ $loop->index }}][student_id]" value="{{ $student->id }}"></td>
                                         <td>
-                                            <fieldset class="flex flex-wrap gap-1"><legend class="sr-only">Status for {{ $student->user?->name }}</legend>
+                                            <fieldset class="grid min-w-[10.5rem] grid-cols-2 gap-1 sm:flex sm:flex-wrap"><legend class="sr-only">Status for {{ $student->user?->name }}</legend>
                                                 @foreach(['present' => 'Present', 'late' => 'Late', 'absent' => 'Absent', 'excused' => 'Excused'] as $value => $label)
-                                                    <label class="cursor-pointer"><input type="radio" class="peer sr-only" name="attendance[{{ $loop->parent->index }}][status]" value="{{ $value }}" @checked($current === $value)><span class="chip peer-checked:border-primary-600 peer-checked:bg-primary-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500">{{ $label }}</span></label>
+                                                    <label class="relative cursor-pointer"><input type="radio" class="peer sr-only" name="attendance[{{ $loop->parent->index }}][status]" value="{{ $value }}" @checked($current === $value)><span class="chip w-full justify-center sm:w-auto peer-checked:border-primary-600 peer-checked:bg-primary-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500">{{ $label }}</span></label>
                                                 @endforeach
                                             </fieldset>
                                         </td>
@@ -44,7 +44,7 @@
                             </tbody>
                         </table>
                     </div>
-                    <div class="flex items-center justify-between gap-3 border-t border-line px-5 py-4"><p class="text-xs text-ink-muted">Saving again for the same date updates the marks.</p><button type="submit" class="btn-primary">Save attendance</button></div>
+                    <div class="flex items-center justify-between gap-3 border-t border-line px-5 py-4"><p class="text-xs text-ink-muted">Saving again for the same date updates the marks.</p><button type="submit" class="btn-primary shrink-0 whitespace-nowrap">Save attendance</button></div>
                 </form>
             @endif
         </section>

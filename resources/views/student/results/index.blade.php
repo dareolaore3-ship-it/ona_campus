@@ -31,12 +31,12 @@
         <div class="table-wrap">
             <table class="data-table">
                 <caption class="sr-only">Published results</caption>
-                <thead><tr><th scope="col">Course</th><th scope="col">Session</th><th scope="col" class="num">Units</th><th scope="col" class="num">Score</th><th scope="col">Grade</th><th scope="col" class="num">Points</th></tr></thead>
+                <thead><tr><th scope="col">Course</th><th scope="col" class="hidden sm:table-cell">Session</th><th scope="col" class="num">Units</th><th scope="col" class="num">Score</th><th scope="col">Grade</th><th scope="col" class="num">Points</th></tr></thead>
                 <tbody>
                     @foreach($results as $result)
                         <tr>
-                            <td><span class="font-mono text-xs text-ink-muted">{{ $result->course?->code }}</span><span class="block font-medium text-ink">{{ $result->course?->name }}</span></td>
-                            <td class="whitespace-nowrap">{{ ['1' => 'First', '2' => 'Second', '3' => 'Third'][(string) $result->semester] ?? $result->semester }} · {{ $result->academic_year }}</td>
+                            <td class="min-w-[10rem]"><span class="font-mono text-xs text-ink-muted">{{ $result->course?->code }}</span><span class="block font-medium text-ink">{{ $result->course?->name }}</span><span class="block text-xs text-ink-muted sm:hidden">{{ ['1' => 'First', '2' => 'Second', '3' => 'Third'][(string) $result->semester] ?? $result->semester }} · {{ $result->academic_year }}</span></td>
+                            <td class="hidden whitespace-nowrap sm:table-cell">{{ ['1' => 'First', '2' => 'Second', '3' => 'Third'][(string) $result->semester] ?? $result->semester }} · {{ $result->academic_year }}</td>
                             <td class="num">{{ $result->credit_hours ?? $result->course?->credits ?? '—' }}</td>
                             <td class="num">{{ $result->total_score !== null ? rtrim(rtrim(number_format((float) $result->total_score, 1), '0'), '.') : '—' }}</td>
                             <td><span class="badge-{{ $result->getGradeColor() }} min-w-8 justify-center">{{ $result->grade ?? '—' }}</span></td>

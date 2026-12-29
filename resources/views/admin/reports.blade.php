@@ -15,7 +15,7 @@
         <x-stat label="Courses" :value="number_format($totals['courses'])" icon="book-open" />
     </section>
 
-    <div class="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
+    <div class="grid gap-6 xl:grid-cols-[1.3fr_1fr] [&>*]:min-w-0">
         <section aria-labelledby="inst-h">
             <h2 id="inst-h" class="section-title mb-3">By institution</h2>
             @if($universityStats->isEmpty())

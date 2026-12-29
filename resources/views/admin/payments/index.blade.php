@@ -34,7 +34,7 @@
                     @foreach($payments as $payment)
                         <tr>
                             <td><span class="font-medium text-ink">{{ $payment->student?->user?->name }}</span><span class="block font-mono text-xs text-ink-muted">{{ $payment->student?->student_id }}</span></td>
-                            <td><span class="capitalize">{{ $payment->type }}</span><span class="block text-xs text-ink-muted">{{ $payment->academic_year ?? 'No session' }}</span></td>
+                            <td><span class="capitalize">{{ $payment->type }}</span><span class="block whitespace-nowrap text-xs text-ink-muted">{{ $payment->academic_year ?? 'No session' }}</span></td>
                             <td class="num">{{ money($payment->amount) }}</td>
                             <td class="num">{{ money($payment->paid_amount) }}</td>
                             <td class="num font-medium text-ink">{{ money($payment->balance) }}</td>

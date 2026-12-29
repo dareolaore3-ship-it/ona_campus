@@ -34,7 +34,7 @@
     <div class="card-header"><h2 id="ri-h" class="card-title">Recent invoices</h2></div>
     <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Invoice</th><th>Student</th><th>Session</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>
         @forelse($recentInvoices as $i)
-            <tr><td><a class="font-medium text-ink hover:underline" href="{{ route('finance.invoices.show', $i) }}">{{ $i->number }}</a></td><td>{{ $i->student->user->name }}</td><td>{{ $i->academic_year }}</td><td class="num">{{ number_format((float) $i->total, 2) }}</td><td class="num">{{ number_format($i->balance(), 2) }}</td><td><x-status-badge :status="$i->status" /></td></tr>
+            <tr><td class="whitespace-nowrap"><a class="font-medium text-ink hover:underline" href="{{ route('finance.invoices.show', $i) }}">{{ $i->number }}</a></td><td>{{ $i->student->user->name }}</td><td class="whitespace-nowrap">{{ $i->academic_year }}</td><td class="num">{{ number_format((float) $i->total, 2) }}</td><td class="num">{{ number_format($i->balance(), 2) }}</td><td><x-status-badge :status="$i->status" /></td></tr>
         @empty
             <tr><td colspan="6" class="text-center text-ink-muted">No invoices yet. Set up fees and issue invoices from <a class="link" href="{{ route('finance.setup') }}">Fee setup</a>.</td></tr>
         @endforelse
