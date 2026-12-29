@@ -1,68 +1,88 @@
 @extends('layouts.app')
 @section('title', 'Results · ' . institution_name())
+@php
+    $requiresApproval = (bool) auth()->user()->university?->setting('results_require_approval');
+    $drafts = $results->getCollection()->where('status', 'draft')->filter(fn ($r) => in_array($r->approval_stage, [null, 'draft', 'rejected'], true));
+@endphp
 @section('content')
-<div class="animate-fade-in space-y-6">
-    <div class="page-header"><div><p class="eyebrow">TEACHING · ASSESSMENT</p><h1 class="page-title">Results management</h1><p class="page-subtitle">Select an assigned course to enter and review student results.</p></div></div>
-    <div class="card bg-surface-muted/60 p-5">
-        <x-section-heading title="Course context" description="Load the class roster for an assigned course." />
-        <form method="GET" class="flex flex-wrap items-center gap-4">
-            <label for="course" class="sr-only">Course</label>
-            <select id="course" name="course" class="form-input w-auto">
-                <option value="">Select assigned course</option>
-                @foreach($courses as $course)
-                    <option value="{{ $course->id }}" {{ $selectedCourse?->id === $course->id ? 'selected' : '' }}>{{ $course->name }}</option>
-                @endforeach
-            </select>
-            <button type="submit" class="btn-primary btn-sm">Load class roster</button>
-        </form>
-    </div>
+<div class="space-y-6">
+    <x-page-header eyebrow="Teaching" title="Results" :subtitle="'Enter scores per student, then ' . ($requiresApproval ? 'submit them for approval. Students see them once your institution publishes.' : 'publish them. Students are notified when results are published.')">
+        @if($selectedCourse)<a href="{{ route('lecturer.gradebook', $selectedCourse) }}" class="btn-secondary"><x-icon name="notebook-pen" class="h-4 w-4" /> Open gradebook</a>@endif
+    </x-page-header>
+
+    <form method="GET" class="flex flex-wrap items-end gap-3" aria-label="Choose course">
+        <div class="min-w-[16rem] flex-1 sm:flex-none"><label for="course" class="form-label">Course</label><select id="course" name="course" class="form-input"><option value="">Choose a course…</option>@foreach($courses as $course)<option value="{{ $course->id }}" @selected($selectedCourse?->id === $course->id)>{{ $course->code }} · {{ $course->name }}</option>@endforeach</select></div>
+        <button type="submit" class="btn-primary">Load class</button>
+    </form>
+
     @if($selectedCourse)
-        <div class="card overflow-hidden">
-            <div class="border-b border-border bg-surface-muted/60 p-5"><x-section-heading title="Enter results" :description="$selectedCourse->name . ' · ' . ($selectedCourse->code ?? 'Course context')" /></div>
+        <section class="card" aria-labelledby="enter-h">
+            <div class="card-header"><h2 id="enter-h" class="card-title">Enter results · {{ $selectedCourse->code }}</h2><span class="text-xs text-ink-muted">Each row saves on its own · scores out of 100</span></div>
             @if($enrolledStudents->isEmpty())
-                <x-campus-empty-state title="No enrolled students" description="There are no students currently enrolled in this course." icon="users" />
+                <div class="card-body"><x-empty title="No enrolled students" icon="users" /></div>
             @else
-                @foreach($enrolledStudents as $student)
-                    @php($result = $existingResults->get($student->id))
-                    <form method="POST" action="{{ route('lecturer.results.store') }}" class="border-b border-border px-5 py-5 last:border-0">
-                        @csrf
-                        <input type="hidden" name="student_id" value="{{ $student->id }}">
-                        <input type="hidden" name="course_id" value="{{ $selectedCourse->id }}">
-                        <input type="hidden" name="semester" value="{{ $student->semester }}">
-                        <input type="hidden" name="academic_year" value="{{ now()->year . '-' . (now()->year + 1) }}">
-                        <div class="grid items-end gap-3 md:grid-cols-7">
-                            <div class="md:col-span-2"><p class="text-sm font-semibold text-text-primary">{{ $student->user->name }}</p><p class="mt-1 text-xs text-text-muted">{{ $student->student_id }}</p></div>
-                            @foreach(['assignment_score' => 'CA', 'midterm_score' => 'Midterm', 'final_score' => 'Exam', 'practical_score' => 'Practical'] as $field => $label)
-                                <div><label class="text-xs text-secondary-500" for="{{ $field }}_{{ $student->id }}">{{ $label }}</label><input id="{{ $field }}_{{ $student->id }}" type="number" name="{{ $field }}" min="0" max="100" step="0.01" value="{{ $result?->$field }}" class="form-input"></div>
+                <div class="overflow-x-auto">
+                    <table class="data-table">
+                        <thead><tr><th scope="col">Student</th>@foreach(['CA', 'Mid-term', 'Exam', 'Practical'] as $h)<th scope="col" class="num">{{ $h }}</th>@endforeach<th scope="col">Saved</th><th scope="col"><span class="sr-only">Save</span></th></tr></thead>
+                        <tbody>
+                            @foreach($enrolledStudents as $student)
+                                @php($result = $existingResults->get($student->id))
+                                @php($fid = 'r-' . $student->id)
+                                <tr>
+                                    <td><span class="font-medium text-ink">{{ $student->user?->name }}</span><span class="block font-mono text-xs text-ink-muted">{{ $student->student_id }}</span>
+                                        <form id="{{ $fid }}" method="POST" action="{{ route('lecturer.results.store') }}">@csrf<input type="hidden" name="student_id" value="{{ $student->id }}"><input type="hidden" name="course_id" value="{{ $selectedCourse->id }}"><input type="hidden" name="semester" value="{{ $selectedCourse->semester }}"><input type="hidden" name="academic_year" value="{{ $selectedCourse->academic_year ?? now()->year . '-' . (now()->year + 1) }}"></form></td>
+                                    @foreach(['assignment_score' => 'CA', 'midterm_score' => 'Mid-term', 'final_score' => 'Exam', 'practical_score' => 'Practical'] as $field => $label)
+                                        <td class="num"><label class="sr-only" for="{{ $field }}_{{ $student->id }}">{{ $label }} for {{ $student->user?->name }}</label><input form="{{ $fid }}" id="{{ $field }}_{{ $student->id }}" type="number" name="{{ $field }}" min="0" max="100" step="0.01" inputmode="decimal" value="{{ $result?->$field }}" class="form-input w-20 text-right"></td>
+                                    @endforeach
+                                    <td class="whitespace-nowrap">@if($result)<span class="font-medium text-ink">{{ $result->total_score ?? '—' }}</span> <span class="badge-{{ $result->getGradeColor() }}">{{ $result->grade ?? '—' }}</span>@else<span class="text-ink-muted">—</span>@endif</td>
+                                    <td><button form="{{ $fid }}" type="submit" class="btn-secondary btn-sm">Save</button></td>
+                                </tr>
                             @endforeach
-                            <div><label class="text-xs text-secondary-500" for="credit_hours_{{ $student->id }}">Credits</label><input id="credit_hours_{{ $student->id }}" type="number" name="credit_hours" min="1" max="20" value="{{ $result?->credit_hours ?? $selectedCourse->credits }}" class="form-input"></div>
-                            <button type="submit" class="btn-primary btn-sm">Save Result</button>
-                        </div>
-                    </form>
-                @endforeach
+                        </tbody>
+                    </table>
+                </div>
             @endif
-        </div>
+        </section>
     @endif
-    <div class="card overflow-hidden">
-        <div class="border-b border-border bg-surface-muted/60 p-5"><x-section-heading title="Submitted results" description="Existing result records and publication status." /></div><div class="overflow-x-auto">
-            <table class="data-table">
-                <thead><tr><th>Student</th><th>Course</th><th>Score</th><th>Grade</th><th>Status</th></tr></thead>
-                <tbody>
-                    @forelse($results as $result)
-                        <tr>
-                            <td class="text-sm">{{ $result->student->user->name }}</td>
-                            <td class="text-sm">{{ $result->course->name }}</td>
-                            <td class="text-sm">{{ $result->total_score ?? 'N/A' }}</td>
-                            <td><span class="badge-{{ $result->getGradeColor() }}">{{ $result->grade ?? 'N/A' }}</span></td>
-                            <td><span class="badge-{{ $result->status == 'published' ? 'success' : 'warning' }} text-[10px]">{{ ucfirst($result->status) }}</span></td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="5" class="p-0"><x-campus-empty-state title="No results found" description="Saved results will appear here once they are entered." icon="book" /></td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+
+    <section aria-labelledby="saved-h" class="space-y-3">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <h2 id="saved-h" class="section-title">Saved results</h2>
+            <form method="GET" class="flex items-end gap-2" aria-label="Filter saved results">
+                @if($selectedCourse)<input type="hidden" name="course" value="{{ $selectedCourse->id }}">@endif
+                <label for="status" class="sr-only">Status</label>
+                <select id="status" name="status" class="form-input !min-h-9 !py-1.5 text-sm" onchange="this.form.submit()"><option value="">All statuses</option>@foreach(['draft', 'published'] as $s)<option value="{{ $s }}" @selected(request('status') === $s)>{{ ucfirst($s) }}</option>@endforeach</select>
+            </form>
         </div>
-        <div class="p-4">{{ $results->links() }}</div>
-    </div>
+        @if($results->isEmpty())
+            <x-empty title="No results saved yet" icon="notebook-pen">Choose a course above and enter scores.</x-empty>
+        @else
+            <form method="POST" action="{{ route('lecturer.results.publish') }}">
+                @csrf
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th scope="col" class="w-10"><span class="sr-only">Select</span></th><th scope="col">Student</th><th scope="col">Course</th><th scope="col" class="num">Total</th><th scope="col">Grade</th><th scope="col">Status</th></tr></thead>
+                        <tbody>
+                            @foreach($results as $result)
+                                @php($selectable = $drafts->contains('id', $result->id))
+                                <tr>
+                                    <td>@if($selectable)<input type="checkbox" name="result_ids[]" value="{{ $result->id }}" class="form-check" aria-label="Select result for {{ $result->student?->user?->name }}">@endif</td>
+                                    <td class="text-ink">{{ $result->student?->user?->name }}</td>
+                                    <td class="font-mono text-xs">{{ $result->course?->code }}</td>
+                                    <td class="num">{{ $result->total_score ?? '—' }}</td>
+                                    <td><span class="badge-{{ $result->getGradeColor() }}">{{ $result->grade ?? '—' }}</span></td>
+                                    <td>@if($result->status === 'draft' && $result->approval_stage === 'submitted')<span class="badge-info">Submitted</span>@else<x-status-badge :status="$result->status" />@endif</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @if($drafts->isNotEmpty())
+                    <div class="mt-3 flex flex-wrap items-center gap-3"><button type="submit" class="btn-primary">{{ $requiresApproval ? 'Submit selected for approval' : 'Publish selected' }}</button><span class="text-xs text-ink-muted">Only draft results can be selected.</span></div>
+                @endif
+            </form>
+            {{ $results->links() }}
+        @endif
+    </section>
 </div>
 @endsection

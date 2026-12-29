@@ -406,14 +406,48 @@ class LecturerController extends Controller
 
     public function messages(Request $request)
     {
-        $messages = Message::where('receiver_id', auth()->id())
-            ->orWhere('sender_id', auth()->id())
+        $me = auth()->id();
+        $messages = Message::where(fn ($q) => $q->where('receiver_id', $me)->orWhere('sender_id', $me))
             ->with(['sender', 'receiver'])
             ->notArchived()
             ->latest()
             ->paginate(20);
 
-        return view('lecturer.messages.index', compact('messages'));
+        // One row per person, newest message first.
+        $conversations = $messages->getCollection()
+            ->groupBy(fn ($m) => $m->sender_id === $me ? $m->receiver_id : $m->sender_id)
+            ->map(fn ($group) => $group->first());
+
+        // People this lecturer may write to: students on their courses and those students' parents.
+        $lecturer = $this->getLecturer();
+        $students = Student::with(['user', 'parents.user'])
+            ->where('university_id', $lecturer->university_id)
+            ->whereHas('enrollments', fn ($q) => $q->where('status', 'enrolled')
+                ->whereHas('course', fn ($c) => $c->where('lecturer_id', $lecturer->id)))
+            ->get()
+            ->sortBy(fn ($s) => $s->user?->name);
+        $contacts = $students->map(fn ($s) => ['id' => $s->user_id, 'label' => $s->user?->name . ' · student ' . $s->student_id])
+            ->merge($students->flatMap(fn ($s) => $s->parents->map(fn ($p) => ['id' => $p->user_id, 'label' => $p->user?->name . ' · parent of ' . $s->user?->name])))
+            ->filter(fn ($c) => $c['id'])
+            ->unique('id')
+            ->values();
+
+        $partner = null;
+        $thread = collect();
+        if ($request->filled('with')) {
+            $partner = $contacts->firstWhere('id', (int) $request->with) ? \App\Models\User::find((int) $request->with) : null;
+            $partner ??= $conversations->has((int) $request->with) ? \App\Models\User::find((int) $request->with) : null;
+            if ($partner) {
+                $thread = Message::where(fn ($q) => $q->where('sender_id', $me)->where('receiver_id', $partner->id))
+                    ->orWhere(fn ($q) => $q->where('sender_id', $partner->id)->where('receiver_id', $me))
+                    ->orderBy('created_at')
+                    ->get();
+                Message::where('sender_id', $partner->id)->where('receiver_id', $me)->where('is_read', false)
+                    ->update(['is_read' => true, 'read_at' => now()]);
+            }
+        }
+
+        return view('lecturer.messages.index', compact('messages', 'conversations', 'contacts', 'partner', 'thread'));
     }
 
     public function sendMessage(Request $request)
