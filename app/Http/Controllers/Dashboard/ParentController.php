@@ -100,6 +100,26 @@ class ParentController extends Controller
         ];
         $pendingLinks = $parent->childLinks()->where('status', 'pending')->count();
 
+        // Per-child figures from the same services the student portal uses, so both views agree.
+        $gpa = app(\App\Services\Academic\GpaCalculator::class);
+        $attendanceService = app(\App\Services\Academic\AttendanceService::class);
+        $childSummaries = $children->mapWithKeys(function ($child) use ($gpa, $attendanceService, $childrenPerformance) {
+            $legacy = collect($childrenPerformance)->first(fn ($p) => $p['student']->id === $child->id);
+            $summary = $attendanceService->summary($child);
+            $hasLegacyAttendance = \App\Models\Attendance::where('student_id', $child->id)->exists();
+            $invoices = \App\Models\Invoice::where('student_id', $child->id)->whereNull('cancelled_at')->get();
+
+            return [$child->id => [
+                'cgpa' => $gpa->cgpa($child),
+                'attendance' => $summary['percentage'] ?? ($hasLegacyAttendance ? round((float) ($legacy['attendance_rate'] ?? 0), 1) : null),
+                'courses' => (int) ($legacy['current_enrollments'] ?? 0),
+                'has_invoices' => $invoices->isNotEmpty(),
+                'balance' => $invoices->isNotEmpty() ? $invoices->sum(fn ($i) => $i->balance()) : (float) $child->payments()->sum('balance'),
+                'recent_results' => $child->getRecentResults(4),
+            ]];
+        });
+        $term = $children->first() ? app(\App\Services\Academic\AcademicCalendar::class)->currentTerm($children->first()->university_id) : null;
+
         $this->logActivity('viewed_dashboard', 'Parent accessed dashboard');
 
         return view('dashboard.parent', compact(
@@ -110,7 +130,9 @@ class ParentController extends Controller
             'unreadMessages',
             'recentAnnouncements',
             'upcomingEvents'
-            , 'pendingLinks'
+            , 'pendingLinks',
+            'childSummaries',
+            'term'
         ));
     }
 

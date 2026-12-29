@@ -1,57 +1,121 @@
 @extends('layouts.app')
-
-@section('title', 'University Administration · ' . institution_name())
-
+@section('title', 'Institution overview · ' . institution_name())
 @php
-    $academicSession = now()->year . '-' . (now()->year + 1);
-    $activeRate = $stats['total_students'] > 0 ? round(($stats['active_students'] / $stats['total_students']) * 100, 1) : 0;
-    $paymentAttention = $stats['pending_payments'] + $stats['overdue_payments'];
+    $firstName = greeting_name(auth()->user()->name);
+    $greeting = time_greeting();
+    $queueItems = [
+        ['count' => $queues['applications'], 'label' => 'Admission applications to decide', 'icon' => 'file-check', 'route' => route('registry.admissions')],
+        ['count' => $queues['registrations'], 'label' => 'Course registrations awaiting approval', 'icon' => 'list-checks', 'route' => route('registry.registrations')],
+        ['count' => $queues['results'], 'label' => 'Result batches submitted for review', 'icon' => 'notebook-pen', 'route' => route('universityadmin.results.review')],
+        ['count' => $queues['payments'], 'label' => 'Fee payments to verify', 'icon' => 'receipt', 'route' => route('finance.index')],
+    ];
+    $openQueues = collect($queueItems)->where('count', '>', 0);
+    $maxMonthly = max(1, (int) collect($monthlyEnrollments)->max('count'));
 @endphp
-
 @section('content')
-<div class="motion-stagger space-y-7">
-    <x-university-hero :eyebrow="institution_name() . ' · Administration'" :title="'University administration, ' . auth()->user()->name" description="Monitor academic operations, people, payments, and the activity shaping your institution." :session="$academicSession" semester="Semester 1" role="Institutional command centre">
-        <a href="{{ route('universityadmin.students') }}" class="btn-primary">Manage students <span aria-hidden="true">→</span></a>
-        <a href="{{ route('universityadmin.announcements') }}" class="btn-secondary border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white">Publish announcement</a>
-    </x-university-hero>
-
-    <section class="card p-5 sm:p-6" aria-labelledby="overview-heading">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div><p class="text-xs font-bold uppercase tracking-[.16em] text-primary-700">Institutional pulse</p><h2 id="overview-heading" class="mt-1 font-display text-2xl font-bold text-text-primary">University overview</h2><p class="mt-1 text-sm text-text-secondary">The operational signals that matter across {{ institution_name() }}.</p></div>
-            <x-academic-context :session="$academicSession" semester="Semester 1" status="Administration active" />
-        </div>
-        <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <a href="{{ route('universityadmin.students') }}" class="stat-card card-hover border-l-4 border-l-primary-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Students</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ number_format($stats['total_students']) }}</p><p class="mt-2 text-xs text-success-700">{{ number_format($stats['active_students']) }} active · {{ $activeRate }}%</p></div><span class="stat-icon bg-primary-50 text-primary-700" aria-hidden="true">⌘</span></div></a>
-            <a href="{{ route('universityadmin.lecturers') }}" class="stat-card card-hover border-l-4 border-l-success-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Lecturers</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ number_format($stats['total_lecturers']) }}</p><p class="mt-2 text-xs text-success-700">{{ number_format($stats['active_lecturers']) }} active faculty</p></div><span class="stat-icon bg-success-50 text-success-700" aria-hidden="true">♙</span></div></a>
-            <a href="{{ route('universityadmin.departments') }}" class="stat-card card-hover border-l-4 border-l-info-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Academic structure</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ number_format($stats['total_departments']) }}</p><p class="mt-2 text-xs text-info-700">{{ number_format($stats['total_courses']) }} active courses</p></div><span class="stat-icon bg-info-50 text-info-700" aria-hidden="true">▦</span></div></a>
-            <a href="{{ route('universityadmin.attendance') }}" class="stat-card card-hover border-l-4 border-l-warning-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Today’s attendance</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ number_format($stats['today_attendance']) }}</p><p class="mt-2 text-xs text-warning-700">Recorded attendance events</p></div><span class="stat-icon bg-warning-50 text-warning-700" aria-hidden="true">✓</span></div></a>
+<div class="space-y-8">
+    <section class="university-hero motion-enter" aria-labelledby="welcome">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-300">{{ $term ? $term->name . ' · ' . $term->session?->name : 'No current term set' }}</p>
+        <h1 id="welcome" class="mt-3 font-display text-3xl font-semibold sm:text-4xl">{{ $greeting }}, {{ $firstName }}.</h1>
+        <p class="mt-2 max-w-2xl text-white/70">{{ institution_name() }} · Course registration is {{ $registrationOpen ? 'open' : 'closed' }}</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+            <a href="{{ route('universityadmin.students') }}" class="btn bg-white text-ink hover:bg-paper"><x-icon name="users" class="h-4 w-4" /> Students</a>
+            <a href="{{ route('universityadmin.academics') }}" class="btn border border-white/20 text-white hover:bg-white/10">Sessions &amp; terms</a>
+            <a href="{{ route('universityadmin.announcements') }}" class="btn border border-white/20 text-white hover:bg-white/10">Post announcement</a>
         </div>
     </section>
 
-    <section class="grid gap-6 lg:grid-cols-[1.25fr_.75fr]" aria-label="Academic operations and attention">
-        <div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-primary-700">Academic operations</p><h2 class="mt-1 font-display text-xl font-bold text-text-primary">Enrollment movement</h2><p class="mt-1 text-sm text-text-secondary">New enrollment activity across the last six months.</p></div><a href="{{ route('universityadmin.students') }}" class="text-sm font-semibold text-primary-700">Student register →</a></div><div class="p-5 sm:p-6"><div class="h-64"><canvas id="enrollmentChart" aria-label="Monthly student enrollment chart"></canvas></div></div></div>
-        <div class="card p-6"><x-section-heading title="Needs attention" description="Operational follow-up from live records" /><div class="mt-5 space-y-3"><a href="{{ route('universityadmin.payments') }}" class="group flex items-center gap-3 rounded-xl border border-border p-4 transition hover:border-warning-200 hover:bg-warning-50"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-warning-50 font-bold text-warning-700">₦</span><span><span class="block text-sm font-bold text-text-primary">Payment follow-up</span><span class="block text-xs text-text-muted">{{ $paymentAttention }} pending or overdue record(s)</span></span><span class="ml-auto text-text-muted transition group-hover:translate-x-1">→</span></a><a href="{{ route('universityadmin.parent-connections') }}" class="group flex items-center gap-3 rounded-xl border border-border p-4 transition hover:border-primary-200 hover:bg-primary-soft"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 font-bold text-primary-700">↔</span><span><span class="block text-sm font-bold text-text-primary">Parent connections</span><span class="block text-xs text-text-muted">Review and manage approved links</span></span><span class="ml-auto text-text-muted transition group-hover:translate-x-1">→</span></a><a href="{{ route('universityadmin.attendance') }}" class="group flex items-center gap-3 rounded-xl border border-border p-4 transition hover:border-success-200 hover:bg-success-50"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-success-50 font-bold text-success-700">✓</span><span><span class="block text-sm font-bold text-text-primary">Attendance review</span><span class="block text-xs text-text-muted">{{ $stats['today_attendance'] }} events recorded today</span></span><span class="ml-auto text-text-muted transition group-hover:translate-x-1">→</span></a></div></div>
+    @if(! $term || ! $hasGradingScale)
+        <section class="notice-card" aria-labelledby="setup-h">
+            <h2 id="setup-h" class="font-semibold">Finish setting up your institution</h2>
+            <ul class="mt-2 space-y-1 text-sm text-ink-muted">
+                @unless($term)<li><a class="link" href="{{ route('universityadmin.academics') }}">Create a session and set the current term</a> so registration, timetables and results line up.</li>@endunless
+                @unless($hasGradingScale)<li><a class="link" href="{{ route('universityadmin.grading') }}">Choose a grading scale</a>. Until then results use the platform's default 4.0 bands.</li>@endunless
+            </ul>
+        </section>
+    @endif
+
+    <section aria-label="Key figures" class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 motion-stagger">
+        <x-stat label="Students" :value="number_format($stats['total_students'])" icon="graduation-cap" :hint="number_format($stats['active_students']) . ' active'" />
+        <x-stat label="Lecturers" :value="number_format($stats['total_lecturers'])" icon="users" :hint="number_format($stats['active_lecturers']) . ' active'" />
+        <x-stat label="Departments" :value="number_format($stats['total_departments'])" icon="building-2" :hint="number_format($stats['total_courses']) . ' active courses'" />
+        <x-stat label="Attendance today" :value="number_format($stats['today_attendance'])" icon="clipboard-check" tone="accent" hint="Marks recorded since midnight" />
     </section>
 
-    <section class="grid gap-6 lg:grid-cols-[.9fr_1.1fr]" aria-label="People and departments">
-        <div class="card p-6"><div class="flex items-center justify-between"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Institutional structure</p><h2 class="mt-1 font-display text-xl font-bold text-text-primary">Department snapshot</h2></div><a href="{{ route('universityadmin.departments') }}" class="text-sm font-semibold text-primary-700">Manage →</a></div><div class="mt-5 space-y-3">@forelse($departmentStats as $dept)<div class="rounded-xl border border-border p-4"><div class="flex items-center justify-between gap-3"><div><p class="text-sm font-bold text-text-primary">{{ $dept->name }}</p><p class="mt-1 text-xs text-text-muted">{{ $dept->code ?? 'Department' }}</p></div><span class="badge-info">{{ $dept->courses_count }} courses</span></div><div class="mt-3 flex gap-4 text-xs text-text-secondary"><span><strong class="text-text-primary">{{ $dept->students_count }}</strong> students</span><span><strong class="text-text-primary">{{ $dept->lecturers_count }}</strong> lecturers</span></div></div>@empty<x-campus-empty-state icon="academic" title="No departments yet" description="Academic departments will appear here once they are configured." />@endforelse</div></div>
-        <div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">People and records</p><h2 class="mt-1 font-display text-xl font-bold text-text-primary">Recent students</h2></div><a href="{{ route('universityadmin.students') }}" class="text-sm font-semibold text-primary-700">View all →</a></div><div class="divide-y divide-border">@forelse($recentStudents as $student)<div class="flex items-center justify-between gap-3 px-6 py-4 transition hover:bg-primary-soft"><div class="flex min-w-0 items-center gap-3"><img src="{{ $student->user->getAvatarUrl() }}" alt="{{ $student->user->name }}" class="h-10 w-10 rounded-xl object-cover"><div class="min-w-0"><p class="truncate text-sm font-bold text-text-primary">{{ $student->user->name }}</p><p class="mt-1 text-xs text-text-muted">{{ $student->student_id }} · Year {{ $student->year }}</p></div></div><span class="badge-{{ $student->enrollment_status === 'active' ? 'success' : 'warning' }}">{{ ucfirst($student->enrollment_status) }}</span></div>@empty<x-campus-empty-state icon="users" title="No students yet" description="Newly enrolled students will appear here." />@endforelse</div></div>
-    </section>
+    <div class="grid gap-6 xl:grid-cols-[1.1fr_.9fr]">
+        <section class="card" aria-labelledby="queue-h">
+            <div class="card-header"><h2 id="queue-h" class="card-title">Needs your attention</h2><a href="{{ route('universityadmin.audit-log') }}" class="link text-sm">Audit log</a></div>
+            @if($openQueues->isEmpty())
+                <div class="card-body"><x-empty title="Nothing waiting on you" icon="circle-check">Applications, registrations, result batches and payments that need a decision will show up here.</x-empty></div>
+            @else
+                <ul class="divide-y divide-line" role="list">
+                    @foreach($openQueues as $item)
+                        <li><a href="{{ $item['route'] }}" class="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-primary-50/40 focus-visible:bg-primary-50/40">
+                            <span class="stat-icon"><x-icon :name="$item['icon']" class="h-[18px] w-[18px]" /></span>
+                            <span class="min-w-0 flex-1 text-sm text-ink">{{ $item['label'] }}</span>
+                            <span class="font-display text-xl font-semibold tabular-nums">{{ number_format($item['count']) }}</span>
+                            <x-icon name="chevron-right" class="h-4 w-4 text-ink-muted" />
+                        </a></li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+        <section class="card" aria-labelledby="enrol-h">
+            <div class="card-header"><h2 id="enrol-h" class="card-title">Course registrations, last 6 months</h2></div>
+            <div class="card-body">
+                @if(collect($monthlyEnrollments)->isEmpty())
+                    <x-empty title="No registrations in the last six months" icon="chart-column" />
+                @else
+                    <ul class="space-y-3" role="list">
+                        @foreach($monthlyEnrollments as $row)
+                            <li class="grid grid-cols-[4.5rem_1fr_3rem] items-center gap-3 text-sm">
+                                <span class="text-ink-muted">{{ \Carbon\Carbon::createFromFormat('Y-m', $row->month)->format('M Y') }}</span>
+                                <span class="progress-track" aria-hidden="true"><span class="progress-value block" style="width: {{ round($row->count / $maxMonthly * 100) }}%"></span></span>
+                                <span class="text-right tabular-nums text-ink">{{ number_format($row->count) }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        </section>
+    </div>
 
-    <section class="grid gap-6 lg:grid-cols-[1.05fr_.95fr]" aria-label="Attendance and announcements">
-        <div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Academic participation</p><h2 class="mt-1 font-display text-xl font-bold text-text-primary">Today’s attendance</h2></div><a href="{{ route('universityadmin.attendance') }}" class="text-sm font-semibold text-primary-700">View all →</a></div><div class="divide-y divide-border">@forelse($recentAttendance as $record)<div class="flex items-center justify-between gap-3 px-6 py-4"><div class="flex min-w-0 items-center gap-3"><img src="{{ $record->student->user->getAvatarUrl() }}" alt="{{ $record->student->user->name }}" class="h-9 w-9 rounded-xl object-cover"><div class="min-w-0"><p class="truncate text-sm font-semibold text-text-primary">{{ $record->student->user->name }}</p><p class="truncate text-xs text-text-muted">{{ $record->course->name ?? 'Course not assigned' }}</p></div></div><span class="badge-{{ $record->getStatusColor() }}">{{ $record->getStatusLabel() }}</span></div>@empty<x-campus-empty-state icon="calendar" title="No attendance records today" description="Attendance activity will appear here as lecturers record participation." />@endforelse</div></div>
-        <div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Institutional communication</p><h2 class="mt-1 font-display text-xl font-bold text-text-primary">University announcements</h2></div><a href="{{ route('universityadmin.announcements') }}" class="text-sm font-semibold text-primary-700">Manage →</a></div><div class="space-y-3 p-5">@forelse($recentAnnouncements as $announcement)<article class="notice-card"><p class="text-xs font-semibold uppercase tracking-wide text-primary-700">{{ $announcement->priority ?? 'University notice' }}</p><h3 class="mt-1 font-semibold text-text-primary">{{ $announcement->title }}</h3><p class="mt-1 text-sm leading-6 text-text-secondary">{{ $announcement->getExcerpt(140) }}</p><p class="mt-3 text-xs text-text-muted">{{ $announcement->getTimeAgo() }}</p></article>@empty<x-campus-empty-state icon="bell" title="No announcements yet" description="Publish an institutional notice when there is an update for your university community." />@endforelse</div></div>
-    </section>
+    <div class="grid gap-6 lg:grid-cols-2">
+        <section class="card" aria-labelledby="dept-h">
+            <div class="card-header"><h2 id="dept-h" class="card-title">Departments</h2><a href="{{ route('universityadmin.departments') }}" class="link text-sm">Manage</a></div>
+            @if($departmentStats->isEmpty())
+                <div class="card-body"><x-empty title="No departments yet" icon="building-2"><a class="link" href="{{ route('universityadmin.departments') }}">Add your first department</a> to start creating courses and students.</x-empty></div>
+            @else
+                <div class="overflow-x-auto"><table class="data-table">
+                    <thead><tr><th scope="col">Department</th><th scope="col" class="num">Students</th><th scope="col" class="num">Staff</th><th scope="col" class="num">Courses</th></tr></thead>
+                    <tbody>@foreach($departmentStats as $dept)<tr><td class="font-medium text-ink">{{ $dept->name }}</td><td class="num">{{ $dept->students_count }}</td><td class="num">{{ $dept->lecturers_count }}</td><td class="num">{{ $dept->courses_count }}</td></tr>@endforeach</tbody>
+                </table></div>
+            @endif
+        </section>
+        <section class="card" aria-labelledby="students-h">
+            <div class="card-header"><h2 id="students-h" class="card-title">Newest students</h2><a href="{{ route('universityadmin.students') }}" class="link text-sm">All students</a></div>
+            <ul class="divide-y divide-line" role="list">
+                @forelse($recentStudents->take(6) as $student)
+                    <li class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                        <span class="min-w-0"><a href="{{ route('registry.students.show', $student) }}" class="block truncate font-medium text-ink hover:underline">{{ $student->user?->name }}</a><span class="block text-xs text-ink-muted">{{ $student->student_id }} · Level {{ $student->year }}</span></span>
+                        <x-status-badge :status="$student->enrollment_status" />
+                    </li>
+                @empty
+                    <li class="px-5 py-6 text-sm text-ink-muted">No students yet. Add them from Students or enrol admitted applicants.</li>
+                @endforelse
+            </ul>
+        </section>
+    </div>
 
-    <section class="card p-6" aria-labelledby="admin-actions-heading"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-primary-700">Administration workspace</p><h2 id="admin-actions-heading" class="mt-1 font-display text-xl font-bold text-text-primary">Administrative actions</h2><p class="mt-1 text-sm text-text-secondary">Go directly to the university operation you need to manage.</p></div><div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">@foreach([['route'=>'universityadmin.students','label'=>'Manage students','detail'=>'Enrollment and records'],['route'=>'universityadmin.lecturers','label'=>'Manage lecturers','detail'=>'Faculty directory'],['route'=>'universityadmin.courses','label'=>'Manage courses','detail'=>'Academic catalogue'],['route'=>'universityadmin.payments','label'=>'Manage payments','detail'=>'Fee administration'],['route'=>'universityadmin.parent-connections','label'=>'Parent connections','detail'=>'Review approved links'],['route'=>'universityadmin.timetable','label'=>'Manage timetable','detail'=>'Academic scheduling'],['route'=>'universityadmin.announcements','label'=>'Announcements','detail'=>'Institutional updates'],['route'=>'universityadmin.communications','label'=>'Communications','detail'=>'Parent communication']] as $action)<a href="{{ route($action['route']) }}" class="group rounded-xl border border-border p-4 transition hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-subtle"><span class="block text-sm font-bold text-text-primary">{{ $action['label'] }} <span class="float-right text-text-muted transition group-hover:translate-x-1">→</span></span><span class="mt-1 block text-xs text-text-muted">{{ $action['detail'] }}</span></a>@endforeach</div></section>
+    <section class="card" aria-labelledby="ann-h">
+        <div class="card-header"><h2 id="ann-h" class="card-title">Announcements</h2><a href="{{ route('universityadmin.announcements') }}" class="link text-sm">Manage</a></div>
+        <ul class="divide-y divide-line" role="list">
+            @forelse($recentAnnouncements as $announcement)
+                <li class="px-5 py-3"><p class="font-medium text-ink">{{ $announcement->title }}</p><p class="text-sm text-ink-muted">{{ \Illuminate\Support\Str::limit(strip_tags($announcement->content), 140) }} · {{ $announcement->created_at?->diffForHumans() }}</p></li>
+            @empty
+                <li class="px-5 py-6 text-sm text-ink-muted">No announcements yet.</li>
+            @endforelse
+        </ul>
+    </section>
 </div>
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const enrollmentData = @json($monthlyEnrollments);
-    window.initBarChart('enrollmentChart', enrollmentData.map(item => item.month), enrollmentData.map(item => item.count), 'Enrollments', ['#2563eb']);
-});
-</script>
-@endpush
 @endsection

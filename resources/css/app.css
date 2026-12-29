@@ -56,17 +56,17 @@
     .topbar { @apply fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-line bg-paper/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-paper/75 sm:px-6 lg:left-[17rem] lg:px-10; }
 
     /* ---------- Surfaces ---------- */
-    .card { @apply rounded-[var(--ona-radius)] border border-line bg-white; }
+    .card { @apply min-w-0 rounded-[var(--ona-radius)] border border-line bg-white; }
     .card-hover { @apply transition duration-200 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-[0_10px_30px_-12px_rgba(20,32,28,.18)]; }
     .card-header { @apply flex items-center justify-between gap-3 border-b border-line px-5 py-4; }
     .card-title { @apply text-[0.9375rem] font-semibold text-ink; }
     .card-body { @apply p-5; }
     .panel-grid { @apply grid gap-5 lg:grid-cols-3; }
 
-    .stat-card { @apply card relative overflow-hidden p-5; }
-    .stat-label { @apply text-xs font-medium uppercase tracking-[0.12em] text-ink-muted; }
-    .stat-value { @apply mt-2 font-display text-3xl font-semibold text-ink; font-variation-settings: "opsz" 96; }
-    .stat-icon { @apply flex h-10 w-10 items-center justify-center rounded-md bg-primary-50 text-primary-700; }
+    .stat-card { @apply card relative min-w-0 overflow-hidden p-4 sm:p-5; }
+    .stat-label { @apply text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted sm:text-xs; }
+    .stat-value { @apply mt-2 break-words font-display text-2xl font-semibold text-ink sm:text-3xl; font-variation-settings: "opsz" 96; }
+    .stat-icon { @apply flex h-8 w-8 shrink-0 items-center sm:h-10 sm:w-10 justify-center rounded-md bg-primary-50 text-primary-700; }
     .metric { @apply flex flex-col gap-1 border-l-2 border-line pl-4; }
     .metric-value { @apply font-display text-2xl font-semibold text-ink; }
     .metric-label { @apply text-xs text-ink-muted; }

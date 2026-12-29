@@ -1,43 +1,97 @@
 @extends('layouts.app')
-
-@section('title', 'Lecturer Workspace · ' . institution_name())
-
+@section('title', 'Teaching overview · ' . institution_name())
 @php
     $lecturer = auth()->user()->lecturer;
-    $academicSession = now()->year . '-' . (now()->year + 1);
+    $firstName = greeting_name(auth()->user()->name);
+    $greeting = time_greeting();
+    $awaiting = $resultQueue['draft'] + $resultQueue['returned'];
+    $hasPublished = ($stats['total_results_published'] ?? 0) > 0;
 @endphp
-
 @section('content')
-<div class="motion-stagger space-y-7">
-    <x-university-hero :eyebrow="institution_name() . ' · Lecturer Workspace'" :title="'Teaching overview, ' . auth()->user()->name" description="Manage your courses, classes, attendance, results, and academic communication from one teaching workspace." :session="$academicSession" semester="Semester 1" role="Lecturer">
-        <a href="{{ route('lecturer.courses') }}" class="btn-primary">Open my courses <span aria-hidden="true">→</span></a>
-        <a href="{{ route('lecturer.attendance') }}" class="btn-secondary border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white">Take attendance</a>
-    </x-university-hero>
-
-    <section class="card p-5 sm:p-6" aria-labelledby="identity-heading">
-        <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between"><div class="flex items-center gap-4"><img src="{{ auth()->user()->getAvatarUrl() }}" alt="{{ auth()->user()->name }}" class="h-16 w-16 rounded-2xl object-cover ring-4 ring-primary-50"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-primary-700">Lecturer identity</p><h2 id="identity-heading" class="mt-1 font-display text-xl font-bold text-text-primary">{{ auth()->user()->name }}</h2><p class="mt-1 text-sm text-text-secondary">{{ $lecturer?->employee_id ?? 'Lecturer' }} · {{ $lecturer?->department?->name ?? 'Department not assigned' }}</p></div></div><x-academic-context :session="$academicSession" semester="Semester 1" status="Teaching workspace" /></div>
+<div class="space-y-8">
+    <section class="university-hero motion-enter" aria-labelledby="welcome">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-300">{{ $term ? $term->name . ' · ' . $term->session?->name : 'Teaching workspace' }}</p>
+        <h1 id="welcome" class="mt-3 font-display text-3xl font-semibold sm:text-4xl">{{ $greeting }}, {{ $firstName }}.</h1>
+        <p class="mt-2 max-w-2xl text-white/70">{{ $lecturer?->employee_id ?? 'Lecturer' }} · {{ $lecturer?->department?->name ?? 'Department not assigned' }}</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+            <a href="{{ route('lecturer.registers') }}" class="btn bg-white text-ink hover:bg-paper"><x-icon name="clipboard-check" class="h-4 w-4" /> Take attendance</a>
+            <a href="{{ route('lecturer.results') }}" class="btn border border-white/20 text-white hover:bg-white/10"><x-icon name="notebook-pen" class="h-4 w-4" /> Enter results</a>
+            <a href="{{ route('lecturer.timetable') }}" class="btn border border-white/20 text-white hover:bg-white/10">Timetable</a>
+        </div>
     </section>
 
-    <section aria-labelledby="teaching-overview-heading"><x-section-heading id="teaching-overview-heading" title="Teaching overview" description="The academic signals that shape your daily work" /><div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <a href="{{ route('lecturer.courses') }}" class="stat-card card-hover border-l-4 border-l-primary-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Assigned courses</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ number_format($stats['total_courses']) }}</p><p class="mt-2 text-xs text-primary-700">Active teaching load</p></div><span class="stat-icon bg-primary-50 text-primary-700" aria-hidden="true">▤</span></div></a>
-        <div class="stat-card card-hover border-l-4 border-l-success-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Students reached</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ number_format($stats['total_students']) }}</p><p class="mt-2 text-xs text-success-700">Across assigned courses</p></div><span class="stat-icon bg-success-50 text-success-700" aria-hidden="true">♙</span></div></div>
-        <a href="{{ route('lecturer.results') }}" class="stat-card card-hover border-l-4 border-l-info-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Published results</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ number_format($stats['total_results_published']) }}</p><p class="mt-2 text-xs text-info-700">Available academic outcomes</p></div><span class="stat-icon bg-info-50 text-info-700" aria-hidden="true">▧</span></div></a>
-        <a href="{{ route('lecturer.results') }}" class="stat-card card-hover border-l-4 border-l-warning-600"><div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-text-secondary">Pass rate</p><p class="mt-2 font-display text-3xl font-extrabold text-text-primary">{{ number_format($stats['average_pass_rate'], 1) }}%</p><p class="mt-2 text-xs text-warning-700">Published results only</p></div><span class="stat-icon bg-warning-50 text-warning-700" aria-hidden="true">↗</span></div></a>
-    </div></section>
+    @if($resultQueue['returned'] > 0)
+        <section class="notice-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="returned-h">
+            <div><h2 id="returned-h" class="font-semibold">{{ $resultQueue['returned'] }} {{ \Illuminate\Support\Str::plural('result', $resultQueue['returned']) }} returned for changes</h2><p class="text-sm text-ink-muted">A reviewer sent these back. Open the gradebook for the course to see the reason and resubmit.</p></div>
+            <a href="{{ route('lecturer.results') }}" class="btn-primary shrink-0">Review results</a>
+        </section>
+    @endif
 
-    <section class="grid gap-6 lg:grid-cols-[1.25fr_.75fr]" aria-label="Courses and teaching actions">
-        <div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-primary-700">Teaching workspace</p><h2 class="mt-1 font-display text-xl font-bold text-text-primary">My courses</h2><p class="mt-1 text-sm text-text-secondary">Your active courses and the students connected to each class.</p></div><a href="{{ route('lecturer.courses') }}" class="text-sm font-semibold text-primary-700">View all →</a></div><div class="divide-y divide-border">@forelse($myCourses as $course)<div class="p-5 transition hover:bg-primary-soft"><div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div class="flex min-w-0 items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-sm font-bold text-primary-700" aria-hidden="true">▤</span><div class="min-w-0"><p class="text-xs font-bold uppercase tracking-[.12em] text-primary-700">{{ $course->code }}</p><h3 class="mt-1 truncate font-display text-base font-bold text-text-primary">{{ $course->name }}</h3><p class="mt-1 text-xs text-text-muted">Year {{ $course->year }} · Semester {{ $course->semester }} · {{ $course->enrollments_count }} enrolled students</p></div></div><div class="flex shrink-0 flex-wrap gap-2"><span class="badge-success">Active course</span><a href="{{ route('lecturer.courses.students', $course) }}" class="btn-secondary btn-sm">View students →</a></div></div></div>@empty<x-campus-empty-state icon="book" title="No assigned courses" description="Assigned teaching courses will appear here when they are available." /></div>@endforelse</div>
-        <div class="card p-6"><x-section-heading title="Teaching actions" description="Your most common academic destinations" /><div class="mt-5 space-y-2">@foreach([['route'=>'lecturer.courses','label'=>'My courses','detail'=>'Open course workspace'],['route'=>'lecturer.attendance','label'=>'Take attendance','detail'=>'Record class participation'],['route'=>'lecturer.results','label'=>'Manage results','detail'=>'Enter and publish grades'],['route'=>'lecturer.timetable','label'=>'Class timetable','detail'=>'Review teaching schedule'],['route'=>'lecturer.messages','label'=>'Academic messages','detail'=>$unreadMessages . ' unread message(s)']] as $action)<a href="{{ route($action['route']) }}" class="group flex items-center gap-3 rounded-xl border border-transparent px-3 py-3 transition hover:border-primary-100 hover:bg-primary-soft"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-primary-700">{{ $loop->iteration }}</span><span><span class="block text-sm font-semibold text-text-primary">{{ $action['label'] }}</span><span class="block text-xs text-text-muted">{{ $action['detail'] }}</span></span><span class="ml-auto text-text-muted transition group-hover:translate-x-1">→</span></a>@endforeach</div></div>
+    <section aria-label="Key figures" class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 motion-stagger">
+        <x-stat label="Courses" :value="number_format($stats['total_courses'])" icon="book-open" :hint="$myCourses->count() ? $myCourses->count() . ' active this term' : 'None assigned yet'" />
+        <x-stat label="Students" :value="number_format($stats['total_students'])" icon="users" hint="Registered across your courses" />
+        <x-stat label="Results to finish" :value="number_format($awaiting)" icon="notebook-pen" tone="accent" :hint="$resultQueue['submitted'] ? $resultQueue['submitted'] . ' awaiting institution approval' : ($requiresApproval ? 'Submitted results need approval' : 'Drafts publish directly')" />
+        <x-stat label="Pass rate" :value="$hasPublished ? number_format($stats['average_pass_rate'], 1) . '%' : '—'" icon="trending-up" :hint="$hasPublished ? number_format($stats['total_results_published']) . ' published results' : 'Appears once results are published'" />
     </section>
 
-    <section class="grid gap-6 lg:grid-cols-[.9fr_1.1fr]" aria-label="Class schedule and attendance">
-        <div class="card p-6"><div class="flex items-center justify-between"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Academic schedule</p><h2 class="mt-1 font-display text-xl font-bold text-text-primary">Weekly classes</h2></div><a href="{{ route('lecturer.timetable') }}" class="text-sm font-semibold text-primary-700">Full timetable →</a></div><div class="mt-5 space-y-3">@forelse($schedule as $item)<div class="rounded-xl border border-border p-4"><div class="flex items-start justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-[.12em] text-primary-700">{{ $item['day'] }} · {{ $item['time'] }}</p><h3 class="mt-1 text-sm font-bold text-text-primary">{{ $item['code'] }} · {{ $item['course'] }}</h3><p class="mt-1 text-xs text-text-muted">{{ $item['venue'] }} · Year {{ $item['year'] }} · {{ $item['students'] }} students</p></div><span class="badge-info">Sem {{ $item['semester'] }}</span></div></div>@empty<x-campus-empty-state icon="calendar" title="No timetable data" description="Your scheduled classes will appear here when they are configured." />@endforelse</div></div>
-        <div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Class participation</p><h2 class="mt-1 font-display text-xl font-bold text-text-primary">Recent attendance</h2></div><a href="{{ route('lecturer.attendance') }}" class="text-sm font-semibold text-primary-700">Manage attendance →</a></div><div class="divide-y divide-border">@forelse($recentAttendance as $record)<div class="flex items-center justify-between gap-3 px-6 py-4"><div class="flex min-w-0 items-center gap-3"><img src="{{ $record->student->user->getAvatarUrl() }}" alt="{{ $record->student->user->name }}" class="h-9 w-9 rounded-xl object-cover"><div class="min-w-0"><p class="truncate text-sm font-semibold text-text-primary">{{ $record->student->user->name }}</p><p class="truncate text-xs text-text-muted">{{ $record->course->name ?? 'Course not assigned' }}</p></div></div><div class="flex shrink-0 items-center gap-2"><span class="hidden text-xs text-text-muted sm:inline">{{ $record->date->format('M d') }}</span><span class="badge-{{ $record->getStatusColor() }}">{{ $record->getStatusLabel() }}</span></div></div>@empty<x-campus-empty-state icon="calendar" title="No recent attendance" description="Attendance records will appear here after class participation is recorded." />@endforelse</div></div>
-    </section>
+    <div class="grid gap-6 xl:grid-cols-[1.35fr_.65fr]">
+        <section class="card" aria-labelledby="courses-h">
+            <div class="card-header"><h2 id="courses-h" class="card-title">My courses</h2><a href="{{ route('lecturer.courses') }}" class="link text-sm">All courses</a></div>
+            @if($myCourses->isEmpty())
+                <div class="card-body"><x-empty title="No courses assigned to you yet" icon="book-open">Your institution's administrator assigns courses. They will appear here with their class lists.</x-empty></div>
+            @else
+                <ul class="divide-y divide-line" role="list">
+                    @foreach($myCourses as $course)
+                        <li class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="min-w-0"><p class="truncate font-medium text-ink">{{ $course->name }}</p><p class="text-xs text-ink-muted">{{ $course->code }} · {{ $course->credits }} units · {{ $course->enrollments_count }} {{ \Illuminate\Support\Str::plural('student', $course->enrollments_count) }}</p></div>
+                            <div class="flex shrink-0 flex-wrap gap-2">
+                                <a href="{{ route('lecturer.gradebook', $course) }}" class="btn-secondary btn-sm"><x-icon name="notebook-pen" class="h-4 w-4" /> Gradebook</a>
+                                <a href="{{ route('lecturer.courses.students', $course) }}" class="btn-ghost btn-sm">Class list</a>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+        <section class="card" aria-labelledby="today-h">
+            <div class="card-header"><h2 id="today-h" class="card-title">Today · {{ now()->format('l') }}</h2><a href="{{ route('lecturer.timetable') }}" class="link text-sm">Week</a></div>
+            <ul class="divide-y divide-line" role="list">
+                @forelse($todayClasses as $class)
+                    <li class="flex gap-4 px-5 py-3 text-sm"><span class="w-24 shrink-0 tabular-nums text-ink-muted">{{ substr($class->start_time, 0, 5) }}–{{ substr($class->end_time, 0, 5) }}</span><span><span class="font-medium text-ink">{{ $class->course?->code }}</span> · {{ $class->venue ?: 'Venue to be confirmed' }}</span></li>
+                @empty
+                    <li class="px-5 py-6 text-sm text-ink-muted">No classes on your timetable today.</li>
+                @endforelse
+            </ul>
+        </section>
+    </div>
 
-    <section class="grid gap-6 lg:grid-cols-[1.05fr_.95fr]" aria-label="Results and university notices">
-        <div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Assessment workspace</p><h2 class="mt-1 font-display text-xl font-bold text-text-primary">Results & grading</h2><p class="mt-1 text-sm text-text-secondary">Review the latest published academic outcomes.</p></div><a href="{{ route('lecturer.results') }}" class="text-sm font-semibold text-primary-700">Manage results →</a></div><div class="divide-y divide-border">@forelse($recentResults as $result)<div class="flex items-center justify-between gap-3 px-6 py-4"><div class="flex min-w-0 items-center gap-3"><img src="{{ $result->student->user->getAvatarUrl() }}" alt="{{ $result->student->user->name }}" class="h-9 w-9 rounded-xl object-cover"><div class="min-w-0"><p class="truncate text-sm font-semibold text-text-primary">{{ $result->student->user->name }}</p><p class="truncate text-xs text-text-muted">{{ $result->course->name }}</p></div></div><div class="text-right"><span class="badge-{{ $result->getGradeColor() }}">{{ $result->grade ?? 'N/A' }}</span><p class="mt-1 text-xs text-text-muted">{{ $result->total_score ?? 'N/A' }}%</p></div></div>@empty<x-campus-empty-state icon="book" title="No published results" description="Published student results will appear here when they are available." />@endforelse</div></div>
-        <div class="card overflow-hidden"><div class="flex items-center justify-between border-b border-border px-6 py-5"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">University communication</p><h2 class="mt-1 font-display text-xl font-bold text-text-primary">Academic notices</h2></div><a href="{{ route('lecturer.messages') }}" class="text-sm font-semibold text-primary-700">Messages →</a></div><div class="p-5"><div class="notice-card"><p class="text-xs font-semibold uppercase tracking-wide text-primary-700">Lecturer communication</p><h3 class="mt-1 font-semibold text-text-primary">Stay connected with your academic community</h3><p class="mt-1 text-sm leading-6 text-text-secondary">Use messages to coordinate academic work and follow up with students where the existing workflow permits.</p><a href="{{ route('lecturer.messages') }}" class="mt-4 inline-flex text-sm font-semibold text-primary-700">Open academic messages →</a></div><div class="mt-4 rounded-xl border border-border bg-surface-muted p-5"><p class="text-xs font-bold uppercase tracking-[.16em] text-text-muted">Notifications</p><p class="mt-2 text-sm font-semibold text-text-primary">{{ $unreadNotifications }} unread notification(s)</p><p class="mt-1 text-xs text-text-muted">Check your notification centre for important university updates.</p></div></div></div>
-    </section>
+    <div class="grid gap-6 lg:grid-cols-2">
+        <section class="card" aria-labelledby="att-h">
+            <div class="card-header"><h2 id="att-h" class="card-title">Recent attendance</h2><a href="{{ route('lecturer.registers') }}" class="link text-sm">Registers</a></div>
+            <ul class="divide-y divide-line" role="list">
+                @forelse($recentAttendance->take(6) as $record)
+                    <li class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                        <span class="min-w-0"><span class="block truncate font-medium text-ink">{{ $record->student?->user?->name }}</span><span class="block truncate text-xs text-ink-muted">{{ $record->course?->code }} · {{ $record->date?->format('j M') }}</span></span>
+                        <x-status-badge :status="$record->status" />
+                    </li>
+                @empty
+                    <li class="px-5 py-6 text-sm text-ink-muted">No attendance recorded yet. Open a register from a class to start.</li>
+                @endforelse
+            </ul>
+        </section>
+        <section class="card" aria-labelledby="res-h">
+            <div class="card-header"><h2 id="res-h" class="card-title">Recently published results</h2><a href="{{ route('lecturer.messages') }}" class="link text-sm">Messages @if($unreadMessages)<span class="badge-accent ml-1">{{ $unreadMessages }}</span>@endif</a></div>
+            <ul class="divide-y divide-line" role="list">
+                @forelse($recentResults->take(6) as $result)
+                    <li class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                        <span class="min-w-0"><span class="block truncate font-medium text-ink">{{ $result->student?->user?->name }}</span><span class="block truncate text-xs text-ink-muted">{{ $result->course?->code }} · {{ $result->total_score !== null ? rtrim(rtrim(number_format((float) $result->total_score, 2), '0'), '.') . '%' : 'No score' }}</span></span>
+                        <span class="font-display text-lg font-semibold">{{ $result->grade ?? '—' }}</span>
+                    </li>
+                @empty
+                    <li class="px-5 py-6 text-sm text-ink-muted">No published results yet.</li>
+                @endforelse
+            </ul>
+        </section>
+    </div>
 </div>
 @endsection

@@ -22,7 +22,14 @@ class OfficerDashboardController extends Controller
             'courses' => $departmentQuery(Course::where('university_id', $universityId))->count(),
         ];
 
-        return view('dashboard.officer', compact('stats', 'department'));
+        $courses = $departmentQuery(Course::with('lecturer.user')->where('university_id', $universityId))
+            ->withCount(['enrollments' => fn ($q) => $q->where('status', 'enrolled')])
+            ->where('status', 'active')->orderBy('code')->limit(8)->get();
+        $unassignedCourses = $departmentQuery(Course::where('university_id', $universityId))->where('status', 'active')->whereNull('lecturer_id')->count();
+        $recentStudents = $departmentQuery(Student::with('user')->where('university_id', $universityId))->latest()->limit(6)->get();
+        $term = app(\App\Services\Academic\AcademicCalendar::class)->currentTerm($universityId);
+
+        return view('dashboard.officer', compact('stats', 'department', 'courses', 'unassignedCourses', 'recentStudents', 'term'));
     }
 
     public function students()

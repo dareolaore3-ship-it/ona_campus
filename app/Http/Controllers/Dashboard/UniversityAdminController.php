@@ -87,6 +87,17 @@ class UniversityAdminController extends Controller
             ->limit(5)
             ->get();
 
+        $calendar = app(\App\Services\Academic\AcademicCalendar::class);
+        $term = $calendar->currentTerm($universityId);
+        $registrationOpen = $calendar->registrationOpen($universityId);
+        $queues = [
+            'registrations' => Enrollment::where('status', 'pending')->whereHas('course', fn ($q) => $q->where('university_id', $universityId))->count(),
+            'results' => \App\Models\Result::where('status', 'draft')->where('approval_stage', 'submitted')->whereHas('course', fn ($q) => $q->where('university_id', $universityId))->count(),
+            'applications' => \App\Models\AdmissionApplication::where('university_id', $universityId)->whereIn('status', ['submitted', 'under_review'])->count(),
+            'payments' => \App\Models\FeePayment::where('university_id', $universityId)->where('status', 'pending')->count(),
+        ];
+        $hasGradingScale = \App\Models\GradingScale::where('university_id', $universityId)->exists();
+
         $this->logActivity('viewed_dashboard', 'University Admin accessed dashboard');
 
         return view('dashboard.university-admin', compact(
@@ -95,7 +106,11 @@ class UniversityAdminController extends Controller
             'recentAttendance',
             'departmentStats',
             'monthlyEnrollments',
-            'recentAnnouncements'
+            'recentAnnouncements',
+            'term',
+            'registrationOpen',
+            'queues',
+            'hasGradingScale'
         ));
     }
 

@@ -61,6 +61,8 @@ class SuperAdminController extends Controller
             ->get();
 
         $systemHealth = $this->getSystemHealth();
+        $newEnquiries = \App\Models\Enquiry::withoutGlobalScopes()->whereNull('university_id')->where('status', 'new')->count();
+        $suspendedUniversities = University::where('status', 'suspended')->count();
 
         auth()->user()?->logActivity('viewed_dashboard', 'Super Admin accessed dashboard');
 
@@ -72,7 +74,9 @@ class SuperAdminController extends Controller
             'roleDistribution',
             'recentAnnouncements',
             'aiInsights',
-            'systemHealth'
+            'systemHealth',
+            'newEnquiries',
+            'suspendedUniversities'
         ));
     }
 

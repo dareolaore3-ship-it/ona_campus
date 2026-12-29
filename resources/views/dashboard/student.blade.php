@@ -2,13 +2,12 @@
 @section('title', 'Student overview · ' . institution_name())
 @php
     $student = auth()->user()->student;
-    $firstName = \Illuminate\Support\Str::of(auth()->user()->name)->explode(' ')->first();
+    $firstName = greeting_name(auth()->user()->name);
     $attendancePct = $attendanceSummary['percentage'] ?? ($attendanceStats['total'] ?? 0 ? $stats['attendance_rate'] : null);
     $threshold = (float) (current_institution()?->setting('attendance_threshold') ?? 75);
     $balance = $hasInvoices ? $invoiceBalance : ($paymentSummary['total_due'] ?? 0) - ($paymentSummary['total_paid'] ?? 0);
     $currency = current_institution()?->setting('currency') ?? 'NGN';
-    $hour = now()->hour;
-    $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
+    $greeting = time_greeting();
 @endphp
 @section('content')
 <div class="space-y-8">
@@ -35,11 +34,11 @@
         </section>
     @endif
 
-    <section aria-label="Key figures" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 motion-stagger">
+    <section aria-label="Key figures" class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 motion-stagger">
         <x-stat label="CGPA" :value="$cgpa !== null ? number_format($cgpa, 2) : '—'" icon="award" :hint="$cgpa !== null ? 'GPA this term ' . number_format($stats['current_gpa'] ?? 0, 2) . ($scale ? ' · ' . number_format($scale->max_point, 1) . ' scale' : '') : 'Appears when results are published'" />
         <x-stat label="Attendance" :value="$attendancePct !== null ? $attendancePct . '%' : '—'" icon="clipboard-check" :hint="$attendancePct !== null && $attendancePct < $threshold ? 'Below the required ' . $threshold . '%' : 'Required: ' . $threshold . '%'" />
         <x-stat label="Registered courses" :value="$currentEnrollments->count()" icon="book-open" :hint="$pendingRegistrations ? $pendingRegistrations . ' awaiting approval' : $stats['total_credits'] . ' credit units recorded'" />
-        <x-stat label="Fees outstanding" :value="$currency . ' ' . number_format(max(0, $balance), 2)" icon="wallet" tone="accent" :hint="$balance > 0 ? 'See fees & payments' : 'Nothing outstanding'" />
+        <x-stat label="Fees outstanding" :value="money(max(0, $balance), $currency)" icon="wallet" tone="accent" :hint="$balance > 0 ? 'See fees & payments' : 'Nothing outstanding'" />
     </section>
 
     <div class="grid gap-6 xl:grid-cols-[1.35fr_.65fr]">

@@ -54,6 +54,18 @@ class LecturerController extends Controller
 
         $schedule = $lecturer->getWeeklySchedule();
 
+        $calendar = app(\App\Services\Academic\AcademicCalendar::class);
+        $term = $calendar->currentTerm($lecturer->university_id);
+        $todayClasses = Timetable::with('course')->where('lecturer_id', $lecturer->id)
+            ->where(fn ($q) => $q->where('entry_type', 'class')->orWhereNull('entry_type'))
+            ->where('day', now()->format('l'))->orderBy('start_time')->get();
+        $resultQueue = [
+            'draft' => Result::where('lecturer_id', $lecturer->id)->where('status', 'draft')->where(fn ($q) => $q->where('approval_stage', 'draft')->orWhereNull('approval_stage'))->count(),
+            'submitted' => Result::where('lecturer_id', $lecturer->id)->where('status', 'draft')->where('approval_stage', 'submitted')->count(),
+            'returned' => Result::where('lecturer_id', $lecturer->id)->where('status', 'draft')->where('approval_stage', 'rejected')->count(),
+        ];
+        $requiresApproval = (bool) $lecturer->university?->setting('results_require_approval');
+
         $this->logActivity('viewed_dashboard', 'Lecturer accessed dashboard');
 
         return view('dashboard.lecturer', compact(
@@ -63,7 +75,11 @@ class LecturerController extends Controller
             'recentResults',
             'unreadNotifications',
             'unreadMessages',
-            'schedule'
+            'schedule',
+            'term',
+            'todayClasses',
+            'resultQueue',
+            'requiresApproval'
         ));
     }
 
